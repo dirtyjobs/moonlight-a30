@@ -1,0 +1,111 @@
+# Moonlight Embedded for the Miyoo A30
+
+Experimental armhf build of [moonlight-embedded 2.7.1](https://github.com/moonlight-stream/moonlight-embedded)
+for the **Miyoo A30** running **Spruce 4.7.0** (Allwinner A33, ARMv7, glibc 2.23, 512 MB RAM).
+
+Spruce ships a Moonlight app, but its payload is `aarch64` only (see its `port.json`:
+`"arch": ["aarch64"]`) and its app manifest excludes the A30, so it can't run on this
+32-bit handheld. This project is a 32-bit build of the same client plus a bundled lib
+set, installed under `/mnt/SDCARD/stream/`.
+
+## Status
+
+- [x] moonlight-embedded 2.7.1 builds for armhf (Debian stretch sysroot, glibc 2.24
+      headers; the binary only needs GLIBC_2.16 symbols, so it runs on the device's
+      glibc 2.23)
+- [x] Client + libs run on the A30: `LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs \
+      /mnt/SDCARD/stream/bin/moonlight help` prints the normal usage banner
+- [ ] Pairing against Sunshine — `moonlight pair <ip>` currently exits with
+      `Can't connect to server` before any network traffic reaches the host
+      (in `gs_init`/certificate load path, see `notes/` — under investigation)
+- [ ] First stream on the A30 (target: 480x640 @ 30 fps, H.264, low bitrate;
+      software decode)
+
+## Hardware notes
+
+- Miyoo A30: Allwinner A33, 4x Cortex-A7 (240 MHz - 1.344 GHz), Mali-400 MP2,
+  512 MB RAM, 2.8" 480x640 panel, RTL8188FU 2.4 GHz Wi-Fi, 2600 mAh battery.
+- Spruce 4.7.0 rootfs is read-only squashfs + glibc 2.23 (armhf hardfloat); the
+  microSD (FAT32) is mounted at `/mnt/SDCARD`.
+- There is no hardware H.264 path wired into moonlight-embedded for this SoC, so
+  this build decodes in software (SDL2 video + ffmpeg avcodec). Keep the stream
+  small (native 480x640, 30 fps, 2-4 Mbps) and stick to 2D / turn-based games.
+
+## Build recipe
+
+Built on x86_64 with podman + qemu-user-static. The container is an armhf
+Debian stretch rootfs (`deb archive.debian.org`), because it is the newest
+Debian whose glibc (2.24) still works on the device's 2.23, and it has ffmpeg 3.2
+(new enough for moonlight's `avcodec_send_packet` / `avcodec_receive_frame` API
+usage).
+
+```sh
+podman run --arch arm/v7 -d --name mlbuild \
+  -v "$PWD/src:/src:z" -v "$PWD/out:/out:z" -v "$PWD/build.sh:/build.sh:z" \
+  debian:stretch sleep infinity
+
+# 1. deps + moonlight
+podman exec mlbuild bash /build.sh
+
+# 2. curl 8.11.1 against OpenSSL 1.1 (stretch's libcurl is built against
+#    OpenSSL 1.0.2 with CURL_OPENSSL_3 symbol versions, which collides with
+#    moonlight's OpenSSL 1.1; see notes/why-custom-curl.md)
+cp curl-8.11.1.tar.gz src/
+podman exec mlbuild bash /build_curl.sh
+
+# 3. relink moonlight against the new curl
+podman exec mlbuild bash /rebuild_moonlight.sh
+```
+
+`build.sh` expects `src/moonlight-embedded` to be a git clone with submodules
+(`git submodule update --init --recursive --depth 1`).
+
+### Patches
+
+`patches/moonlight-embedded-a30.patch` (applies to upstream `4211b71`):
+
+1. `src/input/evdev.c` — define `input_event_sec` / `input_event_usec` as
+   `time.tv_sec` / `time.tv_usec` when the kernel headers are older than the
+   names upstream expects (stretch's `linux-libc-dev` 4.9 has `time`).
+2. `src/input/sdl.c` — fix an upstream typo in the `!SDL_VERSION_ATLEAST(2, 0, 9)`
+   haptic block (`haptic` was never declared); only old-SDL builds hit it.
+
+### Installing on the device
+
+The FAT32 card can't hold symlinks, so the SONAME links of the two in-tree
+libraries are duplicated as real files:
+
+```
+/mnt/SDCARD/stream/bin/moonlight
+/mnt/SDCARD/stream/libs/...        # ~120 .so files, including libgamestream.so.4,
+                                   # libmoonlight-common.so.4, libcurl.so.4
+```
+
+Run with:
+
+```sh
+cd /mnt/SDCARD/stream/bin
+LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs ./moonlight help
+```
+
+`scripts/stage.sh` (in this repo) rebuilds `out/fix1.tar.gz`, which is pushed to
+the device by downloading from a local HTTP server with the device's own curl
+(`/mnt/SDCARD/spruce/bin/curl`), since the A30's SSH is password-only dropbear.
+
+## Prior art
+
+- XK9274's Moonlight port for the 32-bit Miyoo Mini / Mini Plus (OnionOS), and the
+  "Streaming PC Games to Your Miyoo Mini Plus (w/ Moonlight & Sunshine)" guide —
+  same 32-bit ARM class, weaker SoC (SSD202D), proves the approach works.
+- Spruce's Moonlight app (PortMaster "Moonlight New" by JanTrueno) — 64-bit
+  `aarch64` build of the same moonlight-embedded 2.7.1 plus a love2d launcher;
+  that launcher's binaries are aarch64 too, so not usable here.
+- No published report of Moonlight on the Miyoo A30 itself, as of Dec 2026.
+
+## Notes
+
+- Host side used for testing: Sunshine on a Linux PC with `capture = wlr` and a
+  headless sway session (`WLR_BACKENDS=headless`, 1920x1200). Pairing needs
+  Sunshine's web UI PIN page or `POST /api/pin`.
+- Device SSH: `root@<a30-ip>` via dropbear; `authorized_keys` is impossible (the
+  rootfs is read-only squashfs), so every SSH call needs the password.

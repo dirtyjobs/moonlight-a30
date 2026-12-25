@@ -1,0 +1,30 @@
+diff --git a/src/input/evdev.c b/src/input/evdev.c
+index e938a8f..e43d74d 100644
+--- a/src/input/evdev.c
++++ b/src/input/evdev.c
+@@ -24,6 +24,11 @@
+ #include "../loop.h"
+ 
+ #include "libevdev/libevdev.h"
++
++#ifndef input_event_sec
++#define input_event_sec time.tv_sec
++#define input_event_usec time.tv_usec
++#endif
+ #include <Limelight.h>
+ 
+ #include <libudev.h>
+diff --git a/src/input/sdl.c b/src/input/sdl.c
+index 72a2a3e..c453a24 100644
+--- a/src/input/sdl.c
++++ b/src/input/sdl.c
+@@ -389,7 +389,8 @@ static void add_gamepad(int joystick_index) {
+   state->controller = controller;
+ 
+ #if !SDL_VERSION_ATLEAST(2, 0, 9)
+-  state->haptic = SDL_HapticOpenFromJoystick(joystick);
++  SDL_Haptic* haptic = SDL_HapticOpenFromJoystick(joystick);
++  state->haptic = haptic;
+   if (haptic && (SDL_HapticQuery(state->haptic) & SDL_HAPTIC_LEFTRIGHT) == 0) {
+     SDL_HapticClose(state->haptic);
+     state->haptic = NULL;
