@@ -8,6 +8,21 @@ Spruce ships a Moonlight app, but its payload is `aarch64` only (see its `port.j
 32-bit handheld. This project is a 32-bit build of the same client plus a bundled lib
 set, installed under `/mnt/SDCARD/stream/`.
 
+## Install (release)
+
+Download the release zip (`v0.1.0`): https://github.com/dirtyjobs/moonlight-a30/releases
+
+1. Put the A30's microSD in a PC, copy `stream/` and `App/` from the zip to the card root.
+2. Edit `App/MoonlightA30/launch.sh`: set `HOST=<your Sunshine PC IP>`.
+3. Optional: create `stream/app.txt` with the Sunshine app name to stream (default `Desktop`).
+4. Boot the A30, Wi-Fi + SSH on in Spruce Settings, pair once over SSH (first run
+   generates a client cert, then enter the printed PIN in Sunshine's web UI):
+   `cd /mnt/SDCARD/stream/bin && LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs ./moonlight -keydir /mnt/SDCARD/stream/keys pair <pc-ip>`
+5. Spruce → Apps → Moonlight. Exit combo: START + SELECT + L1 + R1.
+
+`README.txt` inside the zip repeats these steps with the optional 4:3
+Sunshine app trick for removing the bars.
+
 ## Status
 
 - [x] moonlight-embedded 2.7.1 builds for armhf (Debian stretch sysroot, glibc 2.24
