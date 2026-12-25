@@ -15,11 +15,13 @@ set, installed under `/mnt/SDCARD/stream/`.
       glibc 2.23)
 - [x] Client + libs run on the A30: `LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs \
       /mnt/SDCARD/stream/bin/moonlight help` prints the normal usage banner
-- [ ] Pairing against Sunshine — `moonlight pair <ip>` currently exits with
-      `Can't connect to server` before any network traffic reaches the host
-      (in `gs_init`/certificate load path, see `notes/` — under investigation)
-- [ ] First stream on the A30 (target: 480x640 @ 30 fps, H.264, low bitrate;
-      software decode)
+- [x] Pairing against Sunshine works with `-keydir /mnt/SDCARD/stream/keys` and
+      Sunshine's current `/api/pin` flow (`pairing_id` + pin), see
+      `notes/a30-findings.md`
+- [x] First stream on the A30: 640x480 @ 30 fps, H.264, 3000 kbps, software decode
+      via ffmpeg -> SDL (Spruce's Mali SDL2) -> framebuffer. ~65% of one A7 core.
+      Verified by fbgrab (host desktop visible) — orientation not yet fixed, audio
+      needs the ALSA null workaround while PyUI holds the sound device
 
 ## Hardware notes
 
