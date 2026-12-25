@@ -1,7 +1,7 @@
 # A30 findings (2026-12-25)
 
 Everything below was learned on the actual Miyoo A30 (Spruce 4.7.0) against Sunshine
-on `sunshine-host` (2026 build, capture=wlr, headless sway 1920x1200).
+on the Sunshine host (2026 build, capture=wlr, headless sway 1920x1200).
 
 ## Pairing
 
@@ -109,7 +109,7 @@ All of the above iterated to a fully working A30 stream:
 - **Exit combo on the A30**: START + SELECT + L1 + R1 (the "Play" button in
   moonlight docs is SDL's START, not the A30's MENU). If it doesn't catch,
   killing the `moonlight` process over SSH returns cleanly to the Spruce menu.
-- Host side: Sunshine on the Sunshine host (2026 build, capture=wlr) run for testing as a
+- Host side: Sunshine on the Sunshine host (host PC) (2026 build, capture=wlr) run for testing as a
   user unit `ml-test` (sway headless + sunshine) rather than the system
   `game-stream` unit, because the Tessel desktop session holds seatd's seat.
   Restoring the original Sunshine web password after testing is a matter of
