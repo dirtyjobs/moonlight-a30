@@ -42,6 +42,18 @@ Sunshine app trick for removing the bars.
       (PyUI exits first and releases the sound device).
 - [x] Packaged as a Spruce app: `/mnt/SDCARD/App/MoonlightA30/` (see `device/`).
 
+## Requirements
+
+- **Miyoo A30 only.**
+- **Spruce 4.7.0 only** (Spruce / spruceOS on the A30). The app packaging, the
+  SDL2 library path (`/mnt/SDCARD/spruce/a30/sdl2`) and the "PyUI exits, app
+  runs, menu returns" launch flow are **Spruce-specific**; the A30 has several
+  other GUIs (stock firmware, other front-ends), and none of those have been
+  tested — this release is not expected to drop into them unchanged.
+- A Sunshine host reachable on the LAN (2026 web UI pairing; older Sunshine uses
+  the simpler PIN-only page).
+- Wi-Fi on the A30 (2.4 GHz only) and SSH enabled once for pairing.
+
 ## Hardware notes
 
 - Miyoo A30: Allwinner A33, 4x Cortex-A7 (240 MHz - 1.344 GHz), Mali-400 MP2,
