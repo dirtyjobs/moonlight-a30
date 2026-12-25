@@ -28,3 +28,91 @@ index 72a2a3e..c453a24 100644
    if (haptic && (SDL_HapticQuery(state->haptic) & SDL_HAPTIC_LEFTRIGHT) == 0) {
      SDL_HapticClose(state->haptic);
      state->haptic = NULL;
+diff --git a/src/main.c b/src/main.c
+index 3e72505..7c87d90 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -337,7 +337,7 @@ int main(int argc, char* argv[]) {
+ 
+     #ifdef HAVE_SDL
+     if (system == SDL)
+-      sdl_init(config.stream.width, config.stream.height, config.fullscreen);
++      sdl_init(config.stream.width, config.stream.height, config.fullscreen, config.rotate);
+     #endif
+ 
+     if (config.viewonly) {
+diff --git a/src/sdl.c b/src/sdl.c
+index 25567de..da23ebd 100644
+--- a/src/sdl.c
++++ b/src/sdl.c
+@@ -35,16 +35,37 @@ SDL_mutex *mutex;
+ 
+ int sdlCurrentFrame, sdlNextFrame;
+ 
+-void sdl_init(int width, int height, bool fullscreen) {
++static int sdlRotate;
++static int sdlWinW, sdlWinH, sdlTexW, sdlTexH;
++
++void sdl_init(int width, int height, bool fullscreen, int rotate) {
+   sdlCurrentFrame = sdlNextFrame = 0;
++  sdlRotate = rotate;
++  sdlTexW = width;
++  sdlTexH = height;
+ 
+   if(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+     fprintf(stderr, "Could not initialize SDL - %s\n", SDL_GetError());
+     exit(1);
+   }
+ 
++  SDL_DisplayMode dm;
++  int dw = width, dh = height;
++  if (SDL_GetDesktopDisplayMode(0, &dm) == 0 && dm.w > 0 && dm.h > 0) {
++    dw = dm.w;
++    dh = dm.h;
++  }
++  int win_w = dw, win_h = dh;
++  if (rotate == 90 || rotate == 270) {
++    /* portrait window: the panel's short side is the window's width */
++    win_w = dw < dh ? dw : dh;
++    win_h = dw < dh ? dh : dw;
++  }
++  sdlWinW = win_w;
++  sdlWinH = win_h;
++
+   fullscreen_flags = fullscreen?SDL_WINDOW_FULLSCREEN:0;
+-  window = SDL_CreateWindow("Moonlight", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height, SDL_WINDOW_OPENGL | fullscreen_flags);
++  window = SDL_CreateWindow("Moonlight", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, win_w, win_h, SDL_WINDOW_OPENGL | fullscreen_flags);
+   if(!window) {
+     fprintf(stderr, "SDL: could not create window - exiting\n");
+     exit(1);
+@@ -104,7 +125,16 @@ void sdl_loop() {
+             SDL_UpdateYUVTexture(bmp, NULL, data[0], linesize[0], data[1], linesize[1], data[2], linesize[2]);
+             SDL_UnlockMutex(mutex);
+             SDL_RenderClear(renderer);
+-            SDL_RenderCopy(renderer, bmp, NULL, NULL);
++            if (sdlRotate) {
++              double sx = (double) sdlWinH / sdlTexW;
++              double sy = (double) sdlWinW / sdlTexH;
++              double sc = sx < sy ? sx : sy;
++              int dw = (int)(sdlTexW * sc);
++              int dh = (int)(sdlTexH * sc);
++              SDL_Rect dst = { (sdlWinW - dw) / 2, (sdlWinH - dh) / 2, dw, dh };
++              SDL_RenderCopyEx(renderer, bmp, NULL, &dst, (double)(360 - sdlRotate), NULL, SDL_FLIP_NONE);
++            } else
++              SDL_RenderCopy(renderer, bmp, NULL, NULL);
+             SDL_RenderPresent(renderer);
+           } else
+             fprintf(stderr, "Couldn't lock mutex\n");
+diff --git a/src/sdl.h b/src/sdl.h
+index 65345ba..223bb65 100644
+--- a/src/sdl.h
++++ b/src/sdl.h
+@@ -33,7 +33,7 @@
+ 
+ #define SDL_BUFFER_FRAMES 2
+ 
+-void sdl_init(int width, int height, bool fullscreen);
++void sdl_init(int width, int height, bool fullscreen, int rotate);
+ void sdl_loop();
+ 
+ extern SDL_mutex *mutex;

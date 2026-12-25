@@ -20,8 +20,12 @@ set, installed under `/mnt/SDCARD/stream/`.
       `notes/a30-findings.md`
 - [x] First stream on the A30: 640x480 @ 30 fps, H.264, 3000 kbps, software decode
       via ffmpeg -> SDL (Spruce's Mali SDL2) -> framebuffer. ~65% of one A7 core.
-      Verified by fbgrab (host desktop visible) — orientation not yet fixed, audio
-      needs the ALSA null workaround while PyUI holds the sound device
+- [x] Video orientation and aspect: `-rotate 90` with the SDL renderer rotation
+      patch, filling the 480x640 panel; Sunshine app "A30 (4:3)" switches the
+      host output to 1024x768 for edge-to-edge 4:3 with no bars.
+- [x] Sound through the real ALSA device when launched from the Spruce Apps menu
+      (PyUI exits first and releases the sound device).
+- [x] Packaged as a Spruce app: `/mnt/SDCARD/App/MoonlightA30/` (see `device/`).
 
 ## Hardware notes
 

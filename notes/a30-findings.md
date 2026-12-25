@@ -80,3 +80,38 @@ LD_LIBRARY_PATH=/mnt/SDCARD/spruce/a30/sdl2:/mnt/SDCARD/stream/libs \
 - Package as a PyUI app (`/mnt/SDCARD/App/MoonlightA30/` with `config.json` including
   `MIYOO_A30`, launch script setting `ALSA_CONFIG_PATH`, `LD_LIBRARY_PATH`,
   `-keydir`, stopping/starting PyUI the way Spruce expects).
+
+## Working setup (2026-12-25)
+
+All of the above iterated to a fully working A30 stream:
+
+- **Device app**: `/mnt/SDCARD/App/MoonlightA30/` — `config.json` (label "Moonlight",
+  `devices:["MIYOO_A30"]`) and `launch.sh` (copies in `device/`). Launched from
+  Spruce's Apps menu: PyUI exits, principal.sh runs launch.sh with the screen and
+  sound device free, PyUI returns when moonlight exits.
+- **Rotation is a moonlight patch**: upstream SDL renderer ignores `-rotate`.
+  The patch in `patches/moonlight-embedded-a30.patch` stores stream + display
+  sizes, makes a panel-sized window, and draws with `SDL_RenderCopyEx` at
+  `360 - rotate` with an aspect-fit destination rect. On the A30 **`-rotate 90`**
+  (270 was upside down) and stream **640x480** -> fills the 480x640 panel exactly.
+- **No bars / no stretch**: the host headless sway output is 16:10 (1920x1200),
+  the panel is 4:3. A Sunshine app **"A30 (4:3)"** does
+  `swaymsg -- output HEADLESS-1 mode --custom 1024x768@60Hz` in `prep-cmd`
+  (`undo` restores 1920x1200@60Hz) and launches Steam Big Picture (same detached
+  command as its tile). **The `--` is required** — without it swaymsg treats
+  `--custom` as its own option and exits 1, which makes Sunshine refuse the
+  launch ("Failed to start the specified application" in moonlight).
+- `app.txt` on the card selects the Sunshine app (`A30 (4:3)`); `rotate.txt`
+  selects the rotate value (90).
+- **Audio works via real ALSA** from the menu: earlier `Device or resource busy`
+  only happened when moonlight was started over SSH while PyUI held
+  `/dev/snd/pcmC0D0p`. `alsa-null.conf` remains as a silent fallback.
+- **Exit combo on the A30**: START + SELECT + L1 + R1 (the "Play" button in
+  moonlight docs is SDL's START, not the A30's MENU). If it doesn't catch,
+  killing the `moonlight` process over SSH returns cleanly to the Spruce menu.
+- Host side: Sunshine on the Sunshine host (2026 build, capture=wlr) run for testing as a
+  user unit `ml-test` (sway headless + sunshine) rather than the system
+  `game-stream` unit, because the Tessel desktop session holds seatd's seat.
+  Restoring the original Sunshine web password after testing is a matter of
+  copying `username`/`salt`/`password` back from `sunshine_state.json.bak-*`
+  while keeping the `root.named_devices` list (the A30 pairing is in there).
