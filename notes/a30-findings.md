@@ -119,3 +119,13 @@ All of the above iterated to a fully working A30 stream:
 ## Scope
 
 The app packaging, `/mnt/SDCARD/spruce/a30/sdl2` SDL2 and the Spruce app launch flow are Spruce 4.7.0 specific. Other A30 GUIs/firmwares are untested and not expected to work without adapting paths and app registration.
+
+## App picker (v0.1.1, tested on the A30 2026-12-25)
+
+On launch the app now runs `moonlight list <host>`, builds an option-list JSON
+(`/mnt/SDCARD/stream/moonlight-apps.json`) and shows it through Spruce's
+`start_pyui_message_writer` + `display_option_list` (the mechanism App/BootLogo
+uses). The pick is written by PyUI to `/mnt/SDCARD/App/PyUI/selection.txt`,
+is saved to `app.txt` (and moved to the first row next time), and the stream
+starts with it. B writes `EXIT` and returns to the menu. If `moonlight list`
+fails (host down) it falls back to `app.txt` / `Desktop`.

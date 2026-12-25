@@ -10,7 +10,8 @@ set, installed under `/mnt/SDCARD/stream/`.
 
 ## Install (release)
 
-Download the release zip (`v0.1.0`): https://github.com/dirtyjobs/moonlight-a30/releases
+Download the latest release zip: https://github.com/dirtyjobs/moonlight-a30/releases
+(`v0.1.1`: adds the d-pad app picker; `v0.1.0` streamed a fixed app).
 
 1. Put the A30's microSD in a PC, copy `stream/` and `App/` from the zip to the card root.
 2. Edit `App/MoonlightA30/launch.sh`: set `HOST=<your Sunshine PC IP>`.
