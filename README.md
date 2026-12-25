@@ -14,7 +14,9 @@ Download the release zip (`v0.1.0`): https://github.com/dirtyjobs/moonlight-a30/
 
 1. Put the A30's microSD in a PC, copy `stream/` and `App/` from the zip to the card root.
 2. Edit `App/MoonlightA30/launch.sh`: set `HOST=<your Sunshine PC IP>`.
-3. Optional: create `stream/app.txt` with the Sunshine app name to stream (default `Desktop`).
+3. Nothing to set: on launch the app lists Sunshine's apps and you pick one with the
+   d-pad (Spruce option-list menu; B backs out). The last choice is remembered in
+   `stream/app.txt`.
 4. Boot the A30, Wi-Fi + SSH on in Spruce Settings, pair once over SSH (first run
    generates a client cert, then enter the printed PIN in Sunshine's web UI):
    `cd /mnt/SDCARD/stream/bin && LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs ./moonlight -keydir /mnt/SDCARD/stream/keys pair <pc-ip>`
