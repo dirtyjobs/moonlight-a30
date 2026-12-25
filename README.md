@@ -127,12 +127,25 @@ the device by downloading from a local HTTP server with the device's own curl
 
 ## Prior art
 
-- XK9274's Moonlight port for the 32-bit Miyoo Mini / Mini Plus (OnionOS), and the
-  "Streaming PC Games to Your Miyoo Mini Plus (w/ Moonlight & Sunshine)" guide —
-  same 32-bit ARM class, weaker SoC (SSD202D), proves the approach works.
-- Spruce's Moonlight app (PortMaster "Moonlight New" by JanTrueno) — 64-bit
-  `aarch64` build of the same moonlight-embedded 2.7.1 plus a love2d launcher;
-  that launcher's binaries are aarch64 too, so not usable here.
+- [moonlight-embedded](https://github.com/moonlight-stream/moonlight-embedded) —
+  the upstream client this is built from (2.7.1); the SDL renderer there ignores
+  `-rotate`, hence the patch in `patches/`.
+- [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine) — the host side.
+- [spruceUI/Moonlight-spruce](https://github.com/spruceUI/Moonlight-spruce) — Spruce's
+  own cross-compiled moonlight builds (64-bit `aarch64`; the reason a 32-bit build
+  was needed for the A30).
+- [spruceOS App/Moonlight `port.json` (PortMaster "Moonlight New" by JanTrueno)](https://github.com/spruceUI/spruceOS/blob/Development/App/Moonlight/ports/moonlightnew/port.json) —
+  its `arch: ["aarch64"]` gate and device list is what excludes the A30.
+- [XK9274/moonlight-app-miyoo](https://github.com/XK9274/moonlight-app-miyoo) —
+  Moonlight client for the 32-bit Miyoo Mini Plus (OnionOS): the same 32-bit
+  ARM class on a weaker SoC, proving software-decoded streaming works on Miyoo
+  hardware.
+- [Ducky Obrien — Streaming PC Games to Your Miyoo Mini Plus (w/ Moonlight & Sunshine)](https://duckyobrien.com/2024/02/28/streaming-pc-games-to-your-miyoo-mini-plus-w-moonlight-sunshine/)
+  ([video](https://www.youtube.com/watch?v=VbKkk6Hv04k)) — the practical guide
+  that went with it.
+- A30 hardware/quirks references used while chasing the power, charging and
+  SD-card traps: [RetroCompass A30 troubleshooting](https://retrocompass.web.app/en/miyoo/a30/troubleshooting)
+  and [Miyoo technical solutions](https://lomiyoo.com/pages/technical-solutions).
 - No published report of Moonlight on the Miyoo A30 itself, as of Dec 2026.
 
 ## Notes
