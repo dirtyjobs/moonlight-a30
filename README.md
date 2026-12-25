@@ -136,10 +136,12 @@ the device by downloading from a local HTTP server with the device's own curl
   was needed for the A30).
 - [spruceOS App/Moonlight `port.json` (PortMaster "Moonlight New" by JanTrueno)](https://github.com/spruceUI/spruceOS/blob/Development/App/Moonlight/ports/moonlightnew/port.json) —
   its `arch: ["aarch64"]` gate and device list is what excludes the A30.
-- [XK9274/moonlight-app-miyoo](https://github.com/XK9274/moonlight-app-miyoo) —
-  Moonlight client for the 32-bit Miyoo Mini Plus (OnionOS): the same 32-bit
-  ARM class on a weaker SoC, proving software-decoded streaming works on Miyoo
-  hardware.
+- XK9274's Moonlight client for the 32-bit Miyoo Mini Plus (OnionOS) — the same
+  32-bit ARM class on a weaker SoC, proving software-decoded streaming works on
+  Miyoo hardware. (The original `XK9274/moonlight-app-miyoo` repo is gone/renamed;
+  a [fork](https://github.com/AlexManev/moonlight-app-miyoo) and the
+  [Miyoo Mini Ports entry](https://producdevity.github.io/MiyooMini-Ports/port/moonlight/)
+  are still up.)
 - [Ducky Obrien — Streaming PC Games to Your Miyoo Mini Plus (w/ Moonlight & Sunshine)](https://duckyobrien.com/2024/02/28/streaming-pc-games-to-your-miyoo-mini-plus-w-moonlight-sunshine/)
   ([video](https://www.youtube.com/watch?v=VbKkk6Hv04k)) — the practical guide
   that went with it.
