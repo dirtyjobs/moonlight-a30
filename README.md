@@ -11,20 +11,25 @@ set, installed under `/mnt/SDCARD/stream/`.
 ## Install (release)
 
 Download the latest release zip: https://github.com/dirtyjobs/moonlight-a30/releases
-(`v0.1.1`: adds the d-pad app picker; `v0.1.0` streamed a fixed app).
+(`v0.2.0`: auto-discovery, on-screen pairing PIN, d-pad app picker — no config files
+to edit and no SSH needed).
 
-1. Put the A30's microSD in a PC, copy `stream/` and `App/` from the zip to the card root.
-2. Edit `App/MoonlightA30/launch.sh`: set `HOST=<your Sunshine PC IP>`.
-3. Nothing to set: on launch the app lists Sunshine's apps and you pick one with the
-   d-pad (Spruce option-list menu; B backs out). The last choice is remembered in
-   `stream/app.txt`.
-4. Boot the A30, Wi-Fi + SSH on in Spruce Settings, pair once over SSH (first run
-   generates a client cert, then enter the printed PIN in Sunshine's web UI):
-   `cd /mnt/SDCARD/stream/bin && LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs ./moonlight -keydir /mnt/SDCARD/stream/keys pair <pc-ip>`
-5. Spruce → Apps → Moonlight. Exit combo: START + SELECT + L1 + R1.
+1. Put the A30's microSD in a PC and copy `stream/` and `App/` from the zip to the card root.
+2. Boot the A30 with Wi-Fi on (Spruce Settings) and start Sunshine on a PC on the same LAN.
+3. Spruce → **Apps → Moonlight**.
+   - First run: "Looking for Sunshine on your network…" (~15 s scan of your /24; it
+     auto-picks the one host or lists several to choose from) and the host is saved to
+     `stream/host.txt`.
+   - If the A30 isn't paired yet, the screen shows `Pairing with <ip>: type PIN NNNN
+     in Sunshine's web page (https://<ip>:47990)`. Open that page, go to PIN, and enter
+     the PIN shown. (If Sunshine's `sunshine.conf` has a `csrf_allowed_origins` line,
+     the address you opened must be in it or Sunshine rejects the PIN POST.)
+   - Then a d-pad list of Sunshine's apps (last pick first, B backs out): pick one and
+     the stream starts.
+4. Exit the stream with **START + SELECT + L1 + R1**.
 
-`README.txt` inside the zip repeats these steps with the optional 4:3
-Sunshine app trick for removing the bars.
+`README.txt` inside the zip repeats these steps with the optional 4:3 Sunshine app
+trick for removing the bars.
 
 ## Status
 
@@ -55,7 +60,7 @@ Sunshine app trick for removing the bars.
   tested — this release is not expected to drop into them unchanged.
 - A Sunshine host reachable on the LAN (2026 web UI pairing; older Sunshine uses
   the simpler PIN-only page).
-- Wi-Fi on the A30 (2.4 GHz only) and SSH enabled once for pairing.
+- Wi-Fi on the A30 (2.4 GHz only). SSH is no longer needed for install or pairing.
 
 ## Hardware notes
 

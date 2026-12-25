@@ -109,7 +109,7 @@ All of the above iterated to a fully working A30 stream:
 - **Exit combo on the A30**: START + SELECT + L1 + R1 (the "Play" button in
   moonlight docs is SDL's START, not the A30's MENU). If it doesn't catch,
   killing the `moonlight` process over SSH returns cleanly to the Spruce menu.
-- Host side: Sunshine on the Sunshine host (host PC) (2026 build, capture=wlr) run for testing as a
+- Host side: Sunshine on Cybertron (host PC) (2026 build, capture=wlr) run for testing as a
   user unit `ml-test` (sway headless + sunshine) rather than the system
   `game-stream` unit, because the Tessel desktop session holds seatd's seat.
   Restoring the original Sunshine web password after testing is a matter of
@@ -129,3 +129,29 @@ uses). The pick is written by PyUI to `/mnt/SDCARD/App/PyUI/selection.txt`,
 is saved to `app.txt` (and moved to the first row next time), and the stream
 starts with it. B writes `EXIT` and returns to the menu. If `moonlight list`
 fails (host down) it falls back to `app.txt` / `Desktop`.
+
+## v0.2 launcher: auto-discovery + on-screen pairing (tested 2026-12-25)
+
+`device/launch.sh` no longer needs `HOST` edited or an SSH pairing step:
+
+- **Discovery**: scans the A30's /24 for port 47989 (`curl -m 1` per host, batches of
+  24 background curls, whole scan ~15 s), saves the pick in `host.txt`, shows an
+  option list if several answer. `PS:` the scan runs in a **subshell** — a bare
+  `wait` in the main script also waits for Spruce's PyUI message-listener process
+  (`start_pyui_message_writer`) and hangs forever.
+- **Pairing**: if `moonlight list` says `You must pair with the PC first`, the
+  script picks a random 4-digit PIN, shows it via `log_and_display_message`, and runs
+  `moonlight -keydir ... -pin <PIN> pair <host>` (the `-pin` option lets moonlight
+  use a PIN we chose, so there is nothing to parse out of buffered stdout). Up to 3
+  attempts, then it re-lists.
+- **Pitfall**: sourcing `spruce/scripts/helperFunctions.sh` **resets
+  `LD_LIBRARY_PATH`** to Spruce's default. Source it first, then export our
+  `spruce/a30/sdl2:stream/libs` path — otherwise `moonlight` fails with
+  `libgamestream.so.4: cannot open shared object file`, which looks like "host
+  unreachable".
+- **Sunshine CSRF**: the PIN POST is checked against `csrf_allowed_origins` when
+  that option is set in `sunshine.conf`. The URL the user opens (e.g.
+  `https://<sunshine-ip>:47990`) must be in that list or Sunshine answers with a
+  CSRF error and the web UI reports "Pairing Failed: Check if the PIN is typed
+  correctly" even though the PIN is right. Default Sunshine installs without the
+  option are fine.
