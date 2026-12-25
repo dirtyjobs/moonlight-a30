@@ -115,3 +115,7 @@ All of the above iterated to a fully working A30 stream:
   Restoring the original Sunshine web password after testing is a matter of
   copying `username`/`salt`/`password` back from `sunshine_state.json.bak-*`
   while keeping the `root.named_devices` list (the A30 pairing is in there).
+
+## Scope
+
+The app packaging, `/mnt/SDCARD/spruce/a30/sdl2` SDL2 and the Spruce app launch flow are Spruce 4.7.0 specific. Other A30 GUIs/firmwares are untested and not expected to work without adapting paths and app registration.
