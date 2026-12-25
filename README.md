@@ -150,6 +150,18 @@ the device by downloading from a local HTTP server with the device's own curl
   and [Miyoo technical solutions](https://lomiyoo.com/pages/technical-solutions).
 - No published report of Moonlight on the Miyoo A30 itself, as of Dec 2026.
 
+## Licence
+
+**GPL-3.0** — see `LICENSE`. This project is a patched build of
+[moonlight-embedded](https://github.com/moonlight-stream/moonlight-embedded), which
+is GPLv3, so the patch, the combined binary in the release, and the launcher
+scripts here are all released under the same licence. That means anyone can use,
+modify, redistribute and sell it, as long as derivatives stay GPLv3 and the
+source is made available (this repo is the source for the binary).
+
+The bundled third-party libraries in the release zip (ffmpeg, OpenSSL, libcurl,
+SDL2, libevdev, libopus, libgamestream, ...) remain under their own licences.
+
 ## Notes
 
 - Host side used for testing: Sunshine on a Linux PC with `capture = wlr` and a
