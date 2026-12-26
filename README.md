@@ -11,12 +11,15 @@ set, installed under `/mnt/SDCARD/stream/`.
 ## Install (release)
 
 Download the latest release zip: https://github.com/dirtyjobs/moonlight-a30/releases
-(`v0.3.1`: Cedar VE hardware H.264 decode on by default; auto-discovery, on-screen
-pairing PIN, d-pad app picker — no config files to edit and no SSH needed).
+(`v0.3.2`: Cedar VE hardware H.264 decode on by default; auto-discovery, on-screen
+pairing PIN, d-pad app picker, first-use key generation shown on screen — no config
+files to edit and no SSH needed).
 
 1. Put the A30's microSD in a PC and copy `stream/` and `App/` from the zip to the card root.
 2. Boot the A30 with Wi-Fi on (Spruce Settings) and start Sunshine on a PC on the same LAN.
 3. Spruce → **Apps → Moonlight**.
+   - First use only: the client generates its key pair (~30 s on the A33); the screen
+     shows "Setting up for first use - generating keys (about 30 s)...".
    - First run: "Looking for Sunshine on your network…" (~15 s scan of your /24; it
      auto-picks the one host or lists several to choose from) and the host is saved to
      `stream/host.txt`.

@@ -48,6 +48,8 @@ Install
 3. Boot the A30, turn Wi-Fi on in Spruce Settings, and start Sunshine on a PC
    on the same network.
 4. In Spruce: Apps -> Moonlight.
+   - First use only: the client generates its key pair (~30 s on the A33) while
+     the screen shows "Setting up for first use - generating keys (about 30 s)...".
    - It scans your network for Sunshine (~15 s; "Looking for Sunshine on your
      network..."). One host is picked automatically; several show a d-pad list.
      The pick is saved in /mnt/SDCARD/stream/host.txt.

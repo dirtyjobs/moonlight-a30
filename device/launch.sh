@@ -74,6 +74,13 @@ if [ -z "$HOST" ]; then
 fi
 
 # --- 2. App list from Sunshine; pair first if needed.
+# First run: gs_init generates the client certificate (load_cert()) on the first
+# moonlight command that runs, which on the A33 takes ~30 s. Without a message
+# the screen would just be black until it finishes, so show one while it runs.
+if [ ! -f "$DIR/keys/client.pem" ]; then
+  start_writer
+  say "Setting up for first use - generating keys (about 30 s)..."
+fi
 LIST_OUT="$(./moonlight -keydir "$DIR/keys" list "$HOST" 2>&1)"
 APPS="$(printf '%s\n' "$LIST_OUT" | sed -n 's/^[0-9][0-9]*\. //p')"
 if [ -z "$APPS" ] && printf '%s' "$LIST_OUT" | grep -q "must pair"; then

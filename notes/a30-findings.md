@@ -218,3 +218,14 @@ MiniFin-a30 / `ytcedar/video_cedar.c`).
   `SUNSHINE_SERVER_FREE`, next stream issues `/launch` and `steam-stream`
   starts Steam again). A tracked `cmd` app (instead of detached-only) would
   let Sunshine notice the app exit itself.
+
+## v0.3.2: first-run message while keys are generated (2026-12-25)
+
+`gs_init()` generates the client certificate on the first moonlight command that
+runs (`load_cert()`), which in the app flow is `moonlight list` inside `launch.sh`
+— before the launcher had put anything on screen, so a fresh card was black for
+the whole keygen. `device/launch.sh` now checks `keys/client.pem` before the list
+call: if missing it starts the PyUI message writer and shows "Setting up for
+first use - generating keys (about 30 s)..." while moonlight runs. Verified on
+the A30 with the keys dir temporarily moved aside: the message appears
+(fbgrab) instead of black, then the normal flow continues; keys restored.
