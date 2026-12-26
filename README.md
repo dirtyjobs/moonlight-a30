@@ -11,7 +11,7 @@ set, installed under `/mnt/SDCARD/stream/`.
 ## Install (release)
 
 Download the latest release zip: https://github.com/dirtyjobs/moonlight-a30/releases
-(`v0.2.0`: auto-discovery, on-screen pairing PIN, d-pad app picker — no config files
+(`v0.2.1`: auto-discovery, on-screen pairing PIN, d-pad app picker — no config files
 to edit and no SSH needed).
 
 1. Put the A30's microSD in a PC and copy `stream/` and `App/` from the zip to the card root.
@@ -38,9 +38,9 @@ trick for removing the bars.
       glibc 2.23)
 - [x] Client + libs run on the A30: `LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs \
       /mnt/SDCARD/stream/bin/moonlight help` prints the normal usage banner
-- [x] Pairing against Sunshine works with `-keydir /mnt/SDCARD/stream/keys` and
-      Sunshine's current `/api/pin` flow (`pairing_id` + pin), see
-      `notes/a30-findings.md`
+- [x] Pairing: the A30 generates its own client cert on first run, shows a PIN on
+      screen and pairs via `moonlight -pin` (entered in Sunshine's web UI). Manual
+      API pairing (`pairing_id` + pin) also works; see `notes/a30-findings.md`.
 - [x] First stream on the A30: 640x480 @ 30 fps, H.264, 3000 kbps, software decode
       via ffmpeg -> SDL (Spruce's Mali SDL2) -> framebuffer. ~65% of one A7 core.
 - [x] Video orientation and aspect: `-rotate 90` with the SDL renderer rotation
@@ -82,24 +82,30 @@ usage).
 
 ```sh
 podman run --arch arm/v7 -d --name mlbuild \
-  -v "$PWD/src:/src:z" -v "$PWD/out:/out:z" -v "$PWD/build.sh:/build.sh:z" \
+  -v "$PWD/src:/src:z" -v "$PWD/out:/out:z" -v "$PWD/build:/scripts:z" \
   debian:stretch sleep infinity
 
-# 1. deps + moonlight
-podman exec mlbuild bash /build.sh
+# 0. src/moonlight-embedded: git clone --depth 1, submodules, then the patch
+#    git submodule update --init --recursive --depth 1
+#    git apply "$REPO/patches/moonlight-embedded-a30.patch"
+# 1. deps + moonlight + initial lib bundle
+podman exec mlbuild bash /scripts/build.sh
 
 # 2. curl 8.11.1 against OpenSSL 1.1 (stretch's libcurl is built against
 #    OpenSSL 1.0.2 with CURL_OPENSSL_3 symbol versions, which collides with
 #    moonlight's OpenSSL 1.1; see notes/why-custom-curl.md)
-cp curl-8.11.1.tar.gz src/
-podman exec mlbuild bash /build_curl.sh
+curl -O https://curl.se/download/curl-8.11.1.tar.gz && cp curl-8.11.1.tar.gz src/
+podman exec mlbuild bash /scripts/build_curl.sh
 
 # 3. relink moonlight against the new curl
-podman exec mlbuild bash /rebuild_moonlight.sh
+podman exec mlbuild bash /scripts/rebuild_moonlight.sh
+
+# 4. package the release tree (stream/ + App/MoonlightA30/ + README.txt) + zip
+python3 scripts/make_release.py out release moonlight-a30-vX.Y.Z.zip
 ```
 
-`build.sh` expects `src/moonlight-embedded` to be a git clone with submodules
-(`git submodule update --init --recursive --depth 1`).
+`scripts/make_release.py` takes the launch script, config and icon from
+`device/` so the zip can never drift from what is committed.
 
 ### Patches
 
@@ -110,6 +116,10 @@ podman exec mlbuild bash /rebuild_moonlight.sh
    names upstream expects (stretch's `linux-libc-dev` 4.9 has `time`).
 2. `src/input/sdl.c` — fix an upstream typo in the `!SDL_VERSION_ATLEAST(2, 0, 9)`
    haptic block (`haptic` was never declared); only old-SDL builds hit it.
+3. `src/sdl.c`, `src/sdl.h`, `src/main.c` — make the SDL renderer honour
+   `-rotate` (upstream ignores it): the window is sized from the display mode,
+   and the frame is drawn with `SDL_RenderCopyEx` at `360 - rotate` into an
+   aspect-fit rect. On the A30 `-rotate 90`; needed for the portrait panel.
 
 ### Installing on the device
 
@@ -118,7 +128,7 @@ libraries are duplicated as real files:
 
 ```
 /mnt/SDCARD/stream/bin/moonlight
-/mnt/SDCARD/stream/libs/...        # ~120 .so files, including libgamestream.so.4,
+/mnt/SDCARD/stream/libs/...        # ~130 .so files, including libgamestream.so.4,
                                    # libmoonlight-common.so.4, libcurl.so.4
 ```
 
@@ -129,9 +139,10 @@ cd /mnt/SDCARD/stream/bin
 LD_LIBRARY_PATH=/mnt/SDCARD/stream/libs ./moonlight help
 ```
 
-`scripts/stage.sh` (in this repo) rebuilds `out/fix1.tar.gz`, which is pushed to
-the device by downloading from a local HTTP server with the device's own curl
-(`/mnt/SDCARD/spruce/bin/curl`), since the A30's SSH is password-only dropbear.
+For development, files are pushed to the A30 by serving a directory on the PC
+(`python3 -m http.server 8005`) and fetching from the device with Spruce's curl
+(`/mnt/SDCARD/spruce/bin/curl`); the release itself is just the zip copied onto
+the SD card.
 
 ## Prior art
 

@@ -1,7 +1,7 @@
 # A30 findings (2026-12-25)
 
 Everything below was learned on the actual Miyoo A30 (Spruce 4.7.0) against Sunshine
-on the Sunshine host (2026 build, capture=wlr, headless sway 1920x1200).
+on the test host PC (2026 build, capture=wlr, headless sway 1920x1200).
 
 ## Pairing
 
@@ -58,28 +58,25 @@ LD_LIBRARY_PATH=/mnt/SDCARD/spruce/a30/sdl2:/mnt/SDCARD/stream/libs \
   ctl.!default { type hw card 0 }
   ```
 
-  This lets the stream run silently (harmless `Invalid CTL hw:0` warnings). Next
-  step for real audio: stop PyUI's audio or launch moonlight as a PyUI app so PyUI
-  releases the device.
-- **Display orientation is still wrong / letterboxed.** Panel is 480x640 portrait
-  (Spruce rotates the UI via `DISPLAY_ROTATION=270`); a 640x480 stream renders as
-  480x360 with black bands top/bottom (verified by fbgrab: uniform host sway
-  background `#101014` in the middle). Next: try `DISPLAY_ROTATION=270` in the
-  environment (Spruce SDL2 honours it for PyUI), or a 480x640 stream mode.
+  This lets the stream run silently (harmless `Invalid CTL hw:0` warnings). *(Superseded:
+  from the Apps menu the real ALSA device works — see "Working setup" below; the
+  null config remains as a fallback.)*
+- **Display orientation is still wrong / letterboxed.** *(Superseded — fixed by the
+  SDL rotation patch + `-rotate 90`; Sunshine app "A30 (4:3)" removes the bars; see
+  "Working setup" below.)* The first 640x480 stream rendered as 480x360 with black
+  bands top/bottom (verified by fbgrab on the host sway background `#101014`).
 - `-viewonly` was used to skip the gamepad mapping requirement; without it the
   embedded (non-SDL) platforms need `-mapping <file>` (SDL platform handles its own
   controllers via SDL GameController DB).
 - `moonlight` stdout is block-buffered over ssh without a tty; use `ssh -tt` (or our
   helper's `SSH_PTY=1`) to see the debug log live.
 
-## Left to do
+## Left to do (at the time; all resolved below)
 
-- Rotation fix (see above) and input (SDL gamepad mapping / `-mapping`).
-- Free the audio device for audible sound (or accept silent + host audio via
-  `-localaudio`).
-- Package as a PyUI app (`/mnt/SDCARD/App/MoonlightA30/` with `config.json` including
-  `MIYOO_A30`, launch script setting `ALSA_CONFIG_PATH`, `LD_LIBRARY_PATH`,
-  `-keydir`, stopping/starting PyUI the way Spruce expects).
+- Rotation fix and input: resolved — rotation patch + `-rotate 90`; SDL handles the
+  pad itself (no `-mapping` needed on the SDL platform).
+- Free the audio device: resolved — real ALSA works when launched from the Apps menu.
+- Package as a Spruce app: done — `/mnt/SDCARD/App/MoonlightA30/` (see `device/`).
 
 ## Working setup (2026-12-25)
 
@@ -101,20 +98,18 @@ All of the above iterated to a fully working A30 stream:
   command as its tile). **The `--` is required** — without it swaymsg treats
   `--custom` as its own option and exits 1, which makes Sunshine refuse the
   launch ("Failed to start the specified application" in moonlight).
-- `app.txt` on the card selects the Sunshine app (`A30 (4:3)`); `rotate.txt`
-  selects the rotate value (90).
+- `app.txt` on the card remembers the last Sunshine app picked (pre-selected next
+  time); `rotate.txt` overrides the rotate value (default 90).
 - **Audio works via real ALSA** from the menu: earlier `Device or resource busy`
   only happened when moonlight was started over SSH while PyUI held
   `/dev/snd/pcmC0D0p`. `alsa-null.conf` remains as a silent fallback.
 - **Exit combo on the A30**: START + SELECT + L1 + R1 (the "Play" button in
   moonlight docs is SDL's START, not the A30's MENU). If it doesn't catch,
   killing the `moonlight` process over SSH returns cleanly to the Spruce menu.
-- Host side: Sunshine on Cybertron (host PC) (2026 build, capture=wlr) run for testing as a
-  user unit `ml-test` (sway headless + sunshine) rather than the system
-  `game-stream` unit, because the Tessel desktop session holds seatd's seat.
-  Restoring the original Sunshine web password after testing is a matter of
-  copying `username`/`salt`/`password` back from `sunshine_state.json.bak-*`
-  while keeping the `root.named_devices` list (the A30 pairing is in there).
+- Host side during testing: Sunshine on the test host PC with `capture = wlr`,
+  run as a transient user unit (sway headless + sunshine) rather than the host's
+  normal system streaming unit, because the desktop session held seatd's seat.
+  (Done: original Sunshine web password restored; the `MiyooA30` pairing kept.)
 
 ## Scope
 
@@ -127,8 +122,9 @@ On launch the app now runs `moonlight list <host>`, builds an option-list JSON
 `start_pyui_message_writer` + `display_option_list` (the mechanism App/BootLogo
 uses). The pick is written by PyUI to `/mnt/SDCARD/App/PyUI/selection.txt`,
 is saved to `app.txt` (and moved to the first row next time), and the stream
-starts with it. B writes `EXIT` and returns to the menu. If `moonlight list`
-fails (host down) it falls back to `app.txt` / `Desktop`.
+starts with it. B writes `EXIT` and returns to the menu. (In v0.2 the failure
+path changed: discovery errors now show a message on screen instead of silently
+falling back.)
 
 ## v0.2 launcher: auto-discovery + on-screen pairing (tested 2026-12-25)
 
