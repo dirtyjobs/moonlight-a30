@@ -58,7 +58,9 @@ Install
      address you open must be listed there or Sunshine rejects the PIN.
    - A d-pad list of Sunshine's apps appears (last pick first; B backs out).
      Pick one and it streams. Video is 640x480@30, H.264, 3 Mbps, rotated 90
-     degrees to fill the A30 panel. Exit: hold START + SELECT + L1 + R1.
+     degrees to fill the A30 panel, hardware-decoded on the Cedar VE
+     (-platform cedar; -platform sdl is the software fallback). Exit: hold
+     START + SELECT + L1 + R1.
 
 Optional: no black bars
 ------------------------

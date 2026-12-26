@@ -42,7 +42,8 @@ trick for removing the bars.
       screen and pairs via `moonlight -pin` (entered in Sunshine's web UI). Manual
       API pairing (`pairing_id` + pin) also works; see `notes/a30-findings.md`.
 - [x] First stream on the A30: 640x480 @ 30 fps, H.264, 3000 kbps, software decode
-      via ffmpeg -> SDL (Spruce's Mali SDL2) -> framebuffer. ~65% of one A7 core.
+      via ffmpeg -> SDL (Spruce's Mali SDL2) -> framebuffer (~65% of one A7 core at
+      the time; the Cedar VE path below is now the default).
 - [x] Video orientation and aspect: `-rotate 90` with the SDL renderer rotation
       patch, filling the 480x640 panel; Sunshine app "A30 (4:3)" switches the
       host output to 1024x768 for edge-to-edge 4:3 with no bars.
@@ -93,9 +94,14 @@ podman run --arch arm/v7 -d --name mlbuild \
   -v "$PWD/src:/src:z" -v "$PWD/out:/out:z" -v "$PWD/build:/scripts:z" \
   debian:stretch sleep infinity
 
-# 0. src/moonlight-embedded: git clone --depth 1, submodules, then the patch
+# 0. src/moonlight-embedded: git clone --depth 1, submodules, then both patches
 #    git submodule update --init --recursive --depth 1
 #    git apply "$REPO/patches/moonlight-embedded-a30.patch"
+#    git apply "$REPO/patches/moonlight-embedded-cedar.patch"
+#    src/ytcedar/cedar/{include,lib}: the Allwinner CedarX headers and the four
+#    vendor .so (libvdecoder, libVE, libvideoengine, libawh264), copied from a
+#    dirtyjobs/a30-youtube release (App/YouTubeA30/lib) or MiniFin-a30. They are
+#    not committed here; the .so ship in the release zip.
 # 1. deps + moonlight + initial lib bundle
 podman exec mlbuild bash /scripts/build.sh
 
@@ -111,6 +117,9 @@ podman exec mlbuild bash /scripts/rebuild_moonlight.sh
 
 # 4. package the release tree (stream/ + App/MoonlightA30/ + README.txt) + zip
 python3 scripts/make_release.py out release moonlight-a30-vX.Y.Z.zip
+
+# Optional: synthetic bench (bench/ from this repo copied to src/bench)
+podman exec mlbuild bash /src/bench/build_bench.sh
 ```
 
 `scripts/make_release.py` takes the launch script, config and icon from
@@ -147,8 +156,10 @@ libraries are duplicated as real files:
 
 ```
 /mnt/SDCARD/stream/bin/moonlight
-/mnt/SDCARD/stream/libs/...        # ~130 .so files, including libgamestream.so.4,
-                                   # libmoonlight-common.so.4, libcurl.so.4
+/mnt/SDCARD/stream/libs/...        # ~133 .so files, including libgamestream.so.{2.7.1,4},
+                                   # libmoonlight-common.so.{2.7.1,4}, libcurl.so.4
+                                   # and the Cedar libs (libvdecoder, libVE,
+                                   # libvideoengine, libawh264)
 ```
 
 Run with:

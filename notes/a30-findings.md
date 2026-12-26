@@ -1,5 +1,8 @@
 # A30 findings (2026-12-25)
 
+> Chronological engineering log: later sections supersede earlier ones (marked
+> "Superseded" where noted). README.md is the current-state summary.
+
 Everything below was learned on the actual Miyoo A30 (Spruce 4.7.0) against Sunshine
 on the test host PC (2026 build, capture=wlr, headless sway 1920x1200).
 
