@@ -229,8 +229,10 @@ licences.
 - Host side used for testing: Sunshine on a Linux PC with `capture = wlr` and a
   headless sway session (`WLR_BACKENDS=headless`, 1920x1200). Pairing needs
   Sunshine's web UI PIN page or `POST /api/pin`.
-- Device SSH: `root@<a30-ip>` via dropbear; `authorized_keys` is impossible (the
-  rootfs is read-only squashfs), so every SSH call needs the password.
+- Device SSH is for development/debugging only — installing, pairing and streaming
+  from the app need no SSH. For a shell: `root@<a30-ip>` via dropbear prompts for the
+  device password on every call; `authorized_keys` does not persist (root's home is
+  on the read-only squashfs rootfs).
 - Cedar bench: `bench/cedarbench.c` + `bench/build_bench.sh` (feed an Annex-B clip
   into the Cedar or ffmpeg decoder path through the real SDL renderer; `-m cedar`
   / `-m sdl`). `CEDAR_STATS=1` makes moonlight print a one-line Cedar timing
