@@ -1,0 +1,643 @@
+--- /tmp/mle-base/CMakeLists.txt	2026-12-25 20:08:53.775966020 -0500
++++ /tmp/mle-cur/CMakeLists.txt	2026-12-25 20:08:53.782735483 -0500
+@@ -28,6 +28,7 @@
+ option(ENABLE_X11 "Compile X11 support (requires ENABLE_FFMPEG)" ON)
+ option(ENABLE_CEC "Compile CEC support" ON)
+ option(ENABLE_PULSE "Compile PulseAudio support" ON)
++option(ENABLE_CEDAR "Compile Allwinner Cedar VE H.264 decoder (needs ENABLE_SDL + Cedar libs)" OFF)
+ 
+ pkg_check_modules(EVDEV REQUIRED libevdev)
+ pkg_check_modules(UDEV REQUIRED libudev)
+@@ -172,6 +173,13 @@
+     target_sources(moonlight PRIVATE ./src/video/sdl.c ./src/audio/sdl.c ./src/input/sdl.c)
+     target_include_directories(moonlight PRIVATE ${SDL_INCLUDE_DIRS})
+     target_link_libraries(moonlight ${SDL_LIBRARIES})
++    if (ENABLE_CEDAR)
++      list(APPEND MOONLIGHT_DEFINITIONS HAVE_CEDAR)
++      list(APPEND MOONLIGHT_OPTIONS CEDAR)
++      target_sources(moonlight PRIVATE ./src/video/cedar.c)
++      target_include_directories(moonlight PRIVATE ${CEDAR_INCLUDE_DIRS})
++      target_link_libraries(moonlight vdecoder VE videoengine awh264)
++    endif()
+   endif()
+   if(X11_FOUND)
+     list(APPEND MOONLIGHT_DEFINITIONS HAVE_X11)
+--- /tmp/mle-base/src/main.c	2026-12-25 20:08:53.780331612 -0500
++++ /tmp/mle-cur/src/main.c	2026-12-25 20:08:53.785906455 -0500
+@@ -152,7 +152,7 @@
+       evdev_stop();
+   }
+   #ifdef HAVE_SDL
+-  else if (system == SDL)
++  else if (IS_SDL_FAMILY(system))
+     sdl_loop();
+   #endif
+ 
+@@ -209,7 +209,7 @@
+   printf("\t-surround <5.1/7.1>\t\tStream 5.1 or 7.1 surround sound\n");
+   printf("\t-keydir <directory>\tLoad encryption keys from directory\n");
+   printf("\t-mapping <file>\t\tUse <file> as gamepad mappings configuration file\n");
+-  printf("\t-platform <system>\tSpecify system used for audio, video and input: pi/imx/aml/rk/x11/x11_vdpau/sdl/fake (default auto)\n");
++  printf("\t-platform <system>\tSpecify system used for audio, video and input: pi/imx/aml/rk/x11/x11_vdpau/sdl/cedar/fake (default auto)\n");
+   printf("\t-nounsupported\t\tDon't stream if resolution is not officially supported by the server\n");
+   printf("\t-quitappafter\t\tSend quit app request to remote after quitting session\n");
+   printf("\t-viewonly\t\tDisable all input processing (view-only mode)\n");
+@@ -313,7 +313,7 @@
+     if (system == 0) {
+       fprintf(stderr, "Platform '%s' not found\n", config.platform);
+       exit(-1);
+-    } else if (system == SDL && config.audio_device != NULL) {
++    } else if (IS_SDL_FAMILY(system) && config.audio_device != NULL) {
+       fprintf(stderr, "You can't select a audio device for SDL\n");
+       exit(-1);
+     }
+@@ -336,7 +336,7 @@
+     }
+ 
+     #ifdef HAVE_SDL
+-    if (system == SDL)
++    if (IS_SDL_FAMILY(system))
+       sdl_init(config.stream.width, config.stream.height, config.fullscreen, config.rotate);
+     #endif
+ 
+@@ -376,7 +376,7 @@
+         #endif /* HAVE_LIBCEC */
+       }
+       #ifdef HAVE_SDL
+-      else if (system == SDL) {
++      else if (IS_SDL_FAMILY(system)) {
+         if (config.inputsCount > 0) {
+           fprintf(stderr, "You can't select input devices as SDL will automatically use all available controllers\n");
+           exit(-1);
+--- /tmp/mle-base/src/platform.c	2026-12-25 20:08:53.776978367 -0500
++++ /tmp/mle-cur/src/platform.c	2026-12-25 20:08:53.789400184 -0500
+@@ -94,6 +94,10 @@
+     #endif
+   }
+   #endif
++  #ifdef HAVE_CEDAR
++  if (strcmp(name, "cedar") == 0)
++    return CEDAR;
++  #endif
+   #ifdef HAVE_SDL
+   if (std || strcmp(name, "sdl") == 0)
+     return SDL;
+@@ -156,6 +160,10 @@
+   case SDL:
+     return &decoder_callbacks_sdl;
+   #endif
++  #ifdef HAVE_CEDAR
++  case CEDAR:
++    return &decoder_callbacks_cedar;
++  #endif
+   #ifdef HAVE_IMX
+   case IMX:
+     return (PDECODER_RENDERER_CALLBACKS) dlsym(RTLD_DEFAULT, "decoder_callbacks_imx");
+@@ -186,6 +194,9 @@
+       return NULL;
+   #ifdef HAVE_SDL
+   case SDL:
++  #ifdef HAVE_CEDAR
++  case CEDAR:
++  #endif
+     return &audio_callbacks_sdl;
+   #endif
+   #ifdef HAVE_PI
+@@ -249,6 +260,8 @@
+     return "X Window System (VDPAU)";
+   case SDL:
+     return "SDL2 (software decoding)";
++  case CEDAR:
++    return "Allwinner Cedar VE H.264 (SDL output)";
+   case FAKE:
+     return "Fake (no a/v output)";
+   default:
+--- /tmp/mle-base/src/platform.h	2026-12-25 20:08:53.776978367 -0500
++++ /tmp/mle-cur/src/platform.h	2026-12-25 20:08:53.792689309 -0500
+@@ -24,9 +24,10 @@
+ #include <stdlib.h>
+ #include <stdio.h>
+ 
+-#define IS_EMBEDDED(SYSTEM) SYSTEM != SDL
++#define IS_SDL_FAMILY(SYSTEM) ((SYSTEM) == SDL || (SYSTEM) == CEDAR)
++#define IS_EMBEDDED(SYSTEM) (SYSTEM != SDL && SYSTEM != CEDAR)
+ 
+-enum platform { NONE, SDL, X11, X11_VDPAU, X11_VAAPI, PI, MMAL, IMX, AML, RK, FAKE };
++enum platform { NONE, SDL, CEDAR, X11, X11_VDPAU, X11_VAAPI, PI, MMAL, IMX, AML, RK, FAKE };
+ enum codecs { CODEC_UNSPECIFIED, CODEC_H264, CODEC_HEVC, CODEC_AV1 };
+ 
+ enum platform platform_check(char*);
+--- /tmp/mle-base/src/video/video.h	2026-12-25 20:08:53.777437774 -0500
++++ /tmp/mle-cur/src/video/video.h	2026-12-25 20:08:53.796008394 -0500
+@@ -48,3 +48,7 @@
+ #ifdef HAVE_SDL
+ extern DECODER_RENDERER_CALLBACKS decoder_callbacks_sdl;
+ #endif
++#ifdef HAVE_CEDAR
++extern DECODER_RENDERER_CALLBACKS decoder_callbacks_cedar;
++void cedar_print_stats(const char *tag);
++#endif
+--- /tmp/mle-base/src/video/cedar.c	1969-12-31 19:00:00.000000000 -0500
++++ /tmp/mle-cur/src/video/cedar.c	1969-12-31 19:00:00.000000000 -0500
+@@ -0,0 +1,501 @@
++/*
++ * This file is part of Moonlight Embedded.
++ *
++ * Allwinner Cedar VE hardware H.264 decoder for the Miyoo A30 (Allwinner A33).
++ *
++ * The Cedar access layer (open/feed/request picture/ConvertPixelFormat) is
++ * lifted from Zandengoff's MiniFin-a30 player (GPL-2.0-or-later), the same
++ * code dirtyjobs/a30-youtube ships as ytcedar/video_cedar.c.  Frames are
++ * de-interleaved into YV12 buffers and handed to the existing SDL renderer
++ * (src/sdl.c) through the same SDL_USEREVENT path src/video/sdl.c uses, so
++ * rotation and aspect fit in src/sdl.c are unchanged.
++ *
++ * Moonlight is free software; you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License as published by
++ * the Free Software Foundation; either version 3 of the License, or
++ * (at your option) any later version.
++ *
++ * Moonlight is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ *
++ * You should have received a copy of the GNU General Public License
++ * along with Moonlight; if not, see <http://www.gnu.org/licenses/>.
++ */
++
++#include "video.h"
++#include "../sdl.h"
++
++#include <Limelight.h>
++#include <SDL.h>
++
++#include <stdint.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <time.h>
++#include <unistd.h>
++
++#include "vdecoder.h"
++#include "memoryAdapter.h"
++#include "sc_interface.h"
++
++/* Declared in libvdecoder's pixel_format.c but not in the public header. */
++void ConvertPixelFormat(VideoPicture *in, VideoPicture *out);
++
++#define CEDAR_FRAMES 2
++#define CEDAR_STRIDE_ALIGN 16
++
++static struct {
++  VideoDecoder *dec;
++  struct ScMemOpsS *memops;
++  int width, height, fps;
++
++  /* YV12 output buffers handed to the SDL loop (same layout as AVFrame) */
++  uint8_t *planes[CEDAR_FRAMES][4];
++  int linesizes[CEDAR_FRAMES][4];
++  int next_frame;
++
++  unsigned char *au;
++  size_t au_cap;
++
++  unsigned char *nv21;
++  size_t nv21_cap;
++  int nv21_align_warned;
++
++  int frames_in, frames_out, errors;
++  int stall_aus;
++  double t_decode, t_convert, t_max;
++  double t_cpf, t_copy, t_push;
++} cedar;
++
++static double now_s(void) {
++  struct timespec ts;
++  clock_gettime(CLOCK_MONOTONIC, &ts);
++  return (double) ts.tv_sec + (double) ts.tv_nsec / 1e9;
++}
++
++static void cedar_reset(void) {
++  if (!cedar.dec)
++    return;
++  ResetVideoDecoder(cedar.dec);
++}
++
++void cedar_print_stats(const char *tag) {
++  fprintf(stderr, "Cedar%s: %d in, %d out, %d errors; submit avg %.2f ms max %.2f ms, convert avg %.2f ms (cpf %.2f, copy %.2f, push %.2f)\n",
++          tag ? tag : "", cedar.frames_in, cedar.frames_out, cedar.errors,
++          cedar.frames_in ? 1000.0 * cedar.t_decode / cedar.frames_in : 0.0,
++          1000.0 * cedar.t_max,
++          cedar.frames_out ? 1000.0 * cedar.t_convert / cedar.frames_out : 0.0,
++          cedar.frames_out ? 1000.0 * cedar.t_cpf / cedar.frames_out : 0.0,
++          cedar.frames_out ? 1000.0 * cedar.t_copy / cedar.frames_out : 0.0,
++          cedar.frames_out ? 1000.0 * cedar.t_push / cedar.frames_out : 0.0);
++}
++
++static int alloc_output(int w, int h) {
++  int cw = w / 2, ch = h / 2;
++  for (int i = 0; i < CEDAR_FRAMES; i++) {
++    size_t ysize = (size_t) w * h;
++    size_t csize = (size_t) cw * ch;
++    cedar.planes[i][0] = malloc(ysize);
++    cedar.planes[i][1] = malloc(csize);
++    cedar.planes[i][2] = malloc(csize);
++    cedar.planes[i][3] = NULL;
++    if (!cedar.planes[i][0] || !cedar.planes[i][1] || !cedar.planes[i][2])
++      return -1;
++    cedar.linesizes[i][0] = w;
++    cedar.linesizes[i][1] = cw;
++    cedar.linesizes[i][2] = cw;
++    cedar.linesizes[i][3] = 0;
++  }
++  return 0;
++}
++
++static void free_output(void) {
++  for (int i = 0; i < CEDAR_FRAMES; i++)
++    for (int p = 0; p < 3; p++) {
++      free(cedar.planes[i][p]);
++      cedar.planes[i][p] = NULL;
++    }
++}
++
++static int cedar_setup(int videoFormat, int width, int height, int redrawRate, void* context, int drFlags) {
++  memset(&cedar, 0, sizeof(cedar));
++  cedar.width = width;
++  cedar.height = height;
++  cedar.fps = redrawRate > 0 ? redrawRate : 30;
++
++  if ((videoFormat & VIDEO_FORMAT_MASK_H264) == 0) {
++    fprintf(stderr, "Cedar: only H.264 is supported\n");
++    return -1;
++  }
++
++  VideoStreamInfo info;
++  VConfig cfg;
++  memset(&info, 0, sizeof(info));
++  memset(&cfg, 0, sizeof(cfg));
++
++  AddVDPlugin();
++  cedar.dec = CreateVideoDecoder();
++  if (!cedar.dec) {
++    fprintf(stderr, "Cedar: CreateVideoDecoder failed\n");
++    return -1;
++  }
++
++  info.eCodecFormat = VIDEO_CODEC_FORMAT_H264;
++  info.nWidth = width;
++  info.nHeight = height;
++  info.nFrameRate = cedar.fps;
++  info.nFrameDuration = 1000000 / cedar.fps;
++  info.nAspectRatio = 1;
++  info.bIsFramePackage = 0;
++
++  /* YV12 comes straight out of the VE (fmt 4, planar Y/V/U) and matches the
++   * SDL YV12 texture, so no software colour conversion is needed. */
++  cfg.eOutputPixelFormat = PIXEL_FORMAT_YV12;
++  cfg.nVbvBufferSize = 8 * 1024 * 1024;
++  cfg.nFrameBufferNum = 10;
++  cfg.memops = MemAdapterGetOpsS();
++  cedar.memops = cfg.memops;
++  if (cedar.memops)
++    CdcMemOpen(cedar.memops);
++
++  if (InitializeVideoDecoder(cedar.dec, &info, &cfg) != 0) {
++    fprintf(stderr, "Cedar: InitializeVideoDecoder failed\n");
++    DestroyVideoDecoder(cedar.dec);
++    cedar.dec = NULL;
++    if (cedar.memops)
++      CdcMemClose(cedar.memops);
++    return -1;
++  }
++
++  if (alloc_output(width, height) < 0) {
++    fprintf(stderr, "Cedar: out of memory for frame buffers\n");
++    DestroyVideoDecoder(cedar.dec);
++    cedar.dec = NULL;
++    if (cedar.memops)
++      CdcMemClose(cedar.memops);
++    free_output();
++    return -1;
++  }
++
++  int stride = (width + CEDAR_STRIDE_ALIGN - 1) & ~(CEDAR_STRIDE_ALIGN - 1);
++  int h16 = (height + CEDAR_STRIDE_ALIGN - 1) & ~(CEDAR_STRIDE_ALIGN - 1);
++  cedar.nv21_cap = (size_t) stride * h16 * 3 / 2 + 4096;
++  cedar.nv21 = malloc(cedar.nv21_cap);
++  if (!cedar.nv21) {
++    fprintf(stderr, "Cedar: out of memory for NV21 buffer\n");
++    free_output();
++    DestroyVideoDecoder(cedar.dec);
++    cedar.dec = NULL;
++    if (cedar.memops)
++      CdcMemClose(cedar.memops);
++    return -1;
++  }
++
++  fprintf(stderr, "Cedar: VE decoder open %dx%d @%d fps (SDL renderer)\n", width, height, cedar.fps);
++  return 0;
++}
++
++static void cedar_cleanup(void) {
++  if (getenv("CEDAR_STATS"))
++    cedar_print_stats(" stream");
++  if (cedar.dec)
++    DestroyVideoDecoder(cedar.dec);
++  cedar.dec = NULL;
++  if (cedar.memops)
++    CdcMemClose(cedar.memops);
++  cedar.memops = NULL;
++  free_output();
++  free(cedar.nv21);
++  free(cedar.au);
++  cedar.nv21 = NULL;
++  cedar.au = NULL;
++  cedar.nv21_cap = cedar.au_cap = 0;
++}
++
++/* Feed one complete Annex-B access unit to the VE. */
++static int feed_au(const unsigned char *data, size_t len, int64_t pts) {
++  char *p0 = NULL, *p1 = NULL;
++  int s0 = 0, s1 = 0;
++  if (RequestVideoStreamBuffer(cedar.dec, (int) len, &p0, &s0, &p1, &s1, 0) != 0) {
++    fprintf(stderr, "Cedar: stream buffer full\n");
++    return -1;
++  }
++  if ((size_t) (s0 + s1) < len) {
++    fprintf(stderr, "Cedar: stream buffer too small (%d+%d < %zu)\n", s0, s1, len);
++    return -1;
++  }
++  size_t first = len < (size_t) s0 ? len : (size_t) s0;
++  memcpy(p0, data, first);
++  if (len > first)
++    memcpy(p1, data + first, len - first);
++
++  VideoStreamDataInfo di;
++  memset(&di, 0, sizeof(di));
++  di.pData = p0;
++  di.nLength = (int) len;
++  di.bIsFirstPart = 1;
++  di.bIsLastPart = 1;
++  if (pts > 0) {
++    di.nPts = pts;
++    di.bValid = 1;
++  }
++  if (SubmitVideoStreamData(cedar.dec, &di, 0) != 0) {
++    fprintf(stderr, "Cedar: SubmitVideoStreamData failed\n");
++    return -1;
++  }
++  return 0;
++}
++
++static int fmt_logged;
++
++/* Decoder already handed us a display-format picture: copy planes directly. */
++static void cedar_copy_direct(VideoPicture *p) {
++  int dw = cedar.width, dh = cedar.height;
++  int w = p->nWidth, h = p->nHeight;
++  int ystride = p->nLineStride;
++  int idx = cedar.next_frame;
++  uint8_t *Y = cedar.planes[idx][0], *V = cedar.planes[idx][1], *U = cedar.planes[idx][2];
++  int cw = dw / 2;
++  int copy_w = dw < w ? dw : w;
++  int rows = dh < h ? dh : h;
++  int crows = (dh / 2) < (h / 2) ? dh / 2 : h / 2;
++  int cols = cw < w / 2 ? cw : w / 2;
++
++  if (!fmt_logged) {
++    fprintf(stderr, "Cedar: picture fmt=%d %dx%d stride=%d d1-d0=%ld d2-d1=%ld top=%d left=%d\n",
++            p->ePixelFormat, w, h, ystride,
++            (long) (p->pData1 - p->pData0), (long) (p->pData2 - p->pData1),
++            p->nTopOffset, p->nLeftOffset);
++    fmt_logged = 1;
++  }
++
++  const uint8_t *sy = (const uint8_t *) p->pData0;
++  for (int y = 0; y < rows; y++)
++    memcpy(Y + (size_t) y * dw, sy + (size_t) y * ystride, (size_t) copy_w);
++
++  if (p->ePixelFormat == PIXEL_FORMAT_YV12 || p->ePixelFormat == PIXEL_FORMAT_YUV_PLANER_420) {
++    int cstride = ystride / 2;
++    const uint8_t *s1 = (const uint8_t *) p->pData1;
++    const uint8_t *s2 = (const uint8_t *) p->pData2;
++    /* YV12: pData1 = Cr(V), pData2 = Cb(U); YUV_PLANER_420: pData1 = Cb(U) */
++    uint8_t *o1 = (p->ePixelFormat == PIXEL_FORMAT_YV12) ? V : U;
++    uint8_t *o2 = (p->ePixelFormat == PIXEL_FORMAT_YV12) ? U : V;
++    for (int y = 0; y < crows; y++) {
++      memcpy(o1 + (size_t) y * cw, s1 + (size_t) y * cstride, (size_t) cols);
++      memcpy(o2 + (size_t) y * cw, s2 + (size_t) y * cstride, (size_t) cols);
++    }
++  } else {
++    int nv12 = (p->ePixelFormat == PIXEL_FORMAT_NV12);
++    const uint8_t *sc = (const uint8_t *) p->pData1;
++    for (int y = 0; y < crows; y++) {
++      const uint8_t *s = sc + (size_t) y * ystride;
++      uint8_t *v = V + (size_t) y * cw;
++      uint8_t *u = U + (size_t) y * cw;
++      for (int x = 0; x < cols; x++) {
++        if (nv12) {
++          u[x] = s[2 * x];
++          v[x] = s[2 * x + 1];
++        } else {
++          v[x] = s[2 * x];
++          u[x] = s[2 * x + 1];
++        }
++      }
++    }
++  }
++}
++
++/* MB32_420 -> NV21 (ConvertPixelFormat) -> de-interleaved YV12 fallback;
++ * the normal path is cedar_copy_direct() above (VE outputs YV12 natively). */
++static int cedar_render_picture(VideoPicture *p) {
++  double t0 = now_s();
++  int w = p->nWidth;
++  int h = p->nHeight;
++
++  if (p->ePixelFormat != PIXEL_FORMAT_YUV_MB32_420) {
++    cedar_copy_direct(p);
++    int idx = cedar.next_frame;
++    cedar.next_frame = (idx + 1) % CEDAR_FRAMES;
++    cedar.t_copy += now_s() - t0;
++    double tp0 = now_s();
++    if (SDL_LockMutex(mutex) == 0) {
++      sdlNextFrame++;
++      SDL_Event event;
++      memset(&event, 0, sizeof(event));
++      event.type = SDL_USEREVENT;
++      event.user.code = SDL_CODE_FRAME;
++      event.user.data1 = cedar.planes[idx];
++      event.user.data2 = cedar.linesizes[idx];
++      SDL_PushEvent(&event);
++      SDL_UnlockMutex(mutex);
++    }
++    cedar.t_push += now_s() - tp0;
++    cedar.t_convert += now_s() - t0;
++    return 0;
++  }
++  int stride = (w + CEDAR_STRIDE_ALIGN - 1) & ~(CEDAR_STRIDE_ALIGN - 1);
++  int h16 = (h + CEDAR_STRIDE_ALIGN - 1) & ~(CEDAR_STRIDE_ALIGN - 1);
++  size_t need = (size_t) stride * h16 * 3 / 2 + 4096;
++  if (need > cedar.nv21_cap) {
++    unsigned char *nb = realloc(cedar.nv21, need);
++    if (!nb) {
++      cedar.errors++;
++      return -1;
++    }
++    cedar.nv21 = nb;
++    cedar.nv21_cap = need;
++  }
++
++  VideoPicture in = *p;
++  VideoPicture out;
++  memset(&out, 0, sizeof(out));
++  out.ePixelFormat = PIXEL_FORMAT_NV21;
++  out.nWidth = w;
++  out.nHeight = h;
++  out.nLineStride = stride;
++  out.pData0 = (char *) cedar.nv21;
++  out.pData1 = (char *) cedar.nv21 + (size_t) stride * h16;
++  out.pData2 = NULL;
++  double tc0 = now_s();
++  ConvertPixelFormat(&in, &out);
++  cedar.t_cpf += now_s() - tc0;
++  double tc1 = now_s();
++
++  int dw = cedar.width, dh = cedar.height;
++  if ((w != dw || h != dh) && !cedar.nv21_align_warned) {
++    fprintf(stderr, "Cedar: decoded %dx%d, renderer texture is %dx%d\n", w, h, dw, dh);
++    cedar.nv21_align_warned = 1;
++  }
++
++  int idx = cedar.next_frame;
++  uint8_t *Y = cedar.planes[idx][0];
++  uint8_t *V = cedar.planes[idx][1];
++  uint8_t *U = cedar.planes[idx][2];
++
++  int cw = dw / 2;
++  const uint8_t *sy = (const uint8_t *) out.pData0;
++  for (int y = 0; y < dh && y < h; y++)
++    memcpy(Y + (size_t) y * dw, sy + (size_t) y * stride, (size_t) (dw < w ? dw : w));
++
++  const uint8_t *sc = (const uint8_t *) out.pData1;
++  int chroma_rows = (dh / 2) < (h / 2) ? dh / 2 : h / 2;
++  int chroma_cols = (cw < w / 2) ? cw : w / 2;
++  for (int y = 0; y < chroma_rows; y++) {
++    const uint8_t *s = sc + (size_t) y * stride;
++    uint8_t *v = V + (size_t) y * cw;
++    uint8_t *u = U + (size_t) y * cw;
++    for (int x = 0; x < chroma_cols; x++) {
++      v[x] = s[2 * x];
++      u[x] = s[2 * x + 1];
++    }
++  }
++
++  cedar.next_frame = (idx + 1) % CEDAR_FRAMES;
++  cedar.t_copy += now_s() - tc1;
++  double tp0 = now_s();
++  if (SDL_LockMutex(mutex) == 0) {
++    sdlNextFrame++;
++    SDL_Event event;
++    memset(&event, 0, sizeof(event));
++    event.type = SDL_USEREVENT;
++    event.user.code = SDL_CODE_FRAME;
++    event.user.data1 = cedar.planes[idx];
++    event.user.data2 = cedar.linesizes[idx];
++    SDL_PushEvent(&event);
++    SDL_UnlockMutex(mutex);
++  }
++  cedar.t_push += now_s() - tp0;
++
++  cedar.t_convert += now_s() - t0;
++  return 0;
++}
++
++static int cedar_submit_decode_unit(PDECODE_UNIT decodeUnit) {
++  if (!cedar.dec)
++    return DR_NEED_IDR;
++
++  size_t len = (size_t) decodeUnit->fullLength;
++  if (len == 0)
++    return DR_OK;
++
++  double t0 = now_s();
++  if (len > cedar.au_cap) {
++    unsigned char *nb = realloc(cedar.au, len);
++    if (!nb) {
++      cedar.errors++;
++      return DR_NEED_IDR;
++    }
++    cedar.au = nb;
++    cedar.au_cap = len;
++  }
++  size_t pos = 0;
++  for (PLENTRY entry = decodeUnit->bufferList; entry != NULL && pos < len; entry = entry->next) {
++    size_t n = (size_t) entry->length;
++    if (pos + n > len)
++      n = len - pos;
++    memcpy(cedar.au + pos, entry->data, n);
++    pos += n;
++  }
++  len = pos;
++
++  if (feed_au(cedar.au, len, (int64_t) decodeUnit->presentationTimeUs) < 0) {
++    cedar.errors++;
++    cedar_reset();
++    return DR_NEED_IDR;
++  }
++
++  cedar.frames_in++;
++  int ret = DR_OK;
++  int out_before = cedar.frames_out;
++  for (int i = 0; i < 4; i++) {
++    int r = DecodeVideoStream(cedar.dec, 0, 0, 0, 0);
++    if (r < 0) {
++      fprintf(stderr, "Cedar: DecodeVideoStream error %d\n", r);
++      cedar.errors++;
++      cedar_reset();
++      ret = DR_NEED_IDR;
++      break;
++    }
++    while (ValidPictureNum(cedar.dec, 0) > 0) {
++      VideoPicture *p = RequestPicture(cedar.dec, 0);
++      if (!p)
++        break;
++      cedar_render_picture(p);
++      ReturnPicture(cedar.dec, p);
++      cedar.frames_out++;
++    }
++    if (r == VDECODE_RESULT_NO_BITSTREAM || r == VDECODE_RESULT_NO_FRAME_BUFFER ||
++        r == VDECODE_RESULT_UNSUPPORTED || r == VDECODE_RESULT_RESOLUTION_CHANGE)
++      break;
++    if (r != VDECODE_RESULT_FRAME_DECODED && r != VDECODE_RESULT_KEYFRAME_DECODED &&
++        r != VDECODE_RESULT_CONTINUE && r != VDECODE_RESULT_OK)
++      break;
++  }
++
++  if (cedar.frames_out > out_before) {
++    cedar.stall_aus = 0;
++  } else if (++cedar.stall_aus >= 8) {
++    /* A corrupt/lost AU can leave the VE producing nothing while
++     * DecodeVideoStream keeps returning success. Reset and ask the host
++     * for an IDR so the stream recovers instead of freezing. */
++    fprintf(stderr, "Cedar: no picture for %d AUs, resetting decoder\n", cedar.stall_aus);
++    cedar_reset();
++    cedar.stall_aus = 0;
++    ret = DR_NEED_IDR;
++  }
++
++  double dt = now_s() - t0;
++  cedar.t_decode += dt;
++  if (dt > cedar.t_max)
++    cedar.t_max = dt;
++  return ret;
++}
++
++DECODER_RENDERER_CALLBACKS decoder_callbacks_cedar = {
++  .setup = cedar_setup,
++  .cleanup = cedar_cleanup,
++  .submitDecodeUnit = cedar_submit_decode_unit,
++  .capabilities = CAPABILITY_DIRECT_SUBMIT,
++};

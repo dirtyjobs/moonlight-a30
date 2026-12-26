@@ -136,7 +136,7 @@ stop_writer
 [ -n "$APP" ] || APP="Desktop"
 echo "streaming app: $APP"
 
-./moonlight -keydir "$DIR/keys" -rotate "$ROTATE" -platform sdl \
+./moonlight -keydir "$DIR/keys" -rotate "$ROTATE" -platform cedar \
   stream "$HOST" -app "$APP" \
   -width "$WIDTH" -height "$HEIGHT" -fps "$FPS" -bitrate "$BITRATE" -codec "$CODEC"
 

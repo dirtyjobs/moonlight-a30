@@ -151,3 +151,45 @@ falling back.)
   CSRF error and the web UI reports "Pairing Failed: Check if the PIN is typed
   correctly" even though the PIN is right. Default Sunshine installs without the
   option are fine.
+
+
+## Cedar VE hardware decode (v0.3 dev, tested on the A30 2026-12-25)
+
+`-platform cedar` (now the default in `device/launch.sh`) replaces ffmpeg's
+software H.264 decode with the Allwinner VE through CedarX
+(`libvdecoder/libVE/libvideoengine/libawh264` in `stream/libs/`; headers at
+`src/ytcedar/cedar/include` on the build host, access layer lifted from
+MiniFin-a30 / `ytcedar/video_cedar.c`).
+
+- **VE outputs YV12 natively.** Setting `VConfig.eOutputPixelFormat =
+  PIXEL_FORMAT_YV12` makes `RequestPicture()` return planar fmt 4 (640x480,
+  stride 640, planes Y/V/U at the right offsets), which matches the SDL YV12
+  texture. The MiniFin approach (`PIXEL_FORMAT_YUV_MB32_420` +
+  `ConvertPixelFormat()` to NV21 + de-interleave) cost 10.3 ms/frame of CPU on
+  the A33; the direct YV12 plane copy costs ~2 ms. The old path stays as a
+  fallback if the picture format is MB32.
+- **Bench** (`bench/cedarbench.c`, 640x480@30 High 3000k, 300 frames, same SDL
+  renderer + `-rotate 90`, CPU = % of one A7 core over the 10 s run):
+  | path | CPU | submit avg |
+  |---|---|---|
+  | `-m sdl` (ffmpeg software) | 82.3% | 22.9 ms |
+  | `-m cedar` MB32 + ConvertPixelFormat | 72.3% | 13.6 ms |
+  | `-m cedar` native YV12 (default) | 58.2% | 5.3 ms (decode ~2.7, copy 2.0, push 0.6) |
+- **Live Sunshine stream** (640x480@30 3000k, app "A30 (4:3)", 10 s window
+  sampled from `/proc/<pid>/stat`, launched through the real Spruce flow):
+  cedar 41.2% of one core, 496/499 AUs decoded, submit 3.1 ms; `-platform sdl`
+  54.5%. `CEDAR_STATS=1` prints `Cedar stream: N in, M out, ...` at cleanup.
+- **DON'T stream over SSH while PyUI is running.** PyUI keeps drawing the
+  framebuffer, so the screen flickers between the stream and the Spruce menu,
+  and moonlight burns ~2x the CPU fighting for the fb (86.6% measured). The real
+  launch flow (Apps menu, or `/tmp/cmd_to_run.sh` + closing MainUI, as principal.sh
+  does) stops PyUI first; captures taken that way are clean and the CPU is 41%.
+- **Stall watchdog.** One live run stalled after 57 frames: cedarc logged
+  `H264CheckNewFrame: here1: the first slice of the frame is not 0` and then
+  `DecodeVideoStream` kept returning success while `ValidPictureNum()` stayed 0
+  forever. `cedar.c` now counts AUs with no output picture; after 8 it logs
+  `Cedar: no picture for 8 AUs, resetting decoder`, calls `ResetVideoDecoder()`
+  and returns `DR_NEED_IDR` so Limelight asks the host for a keyframe.
+- **Flicker check in menu flow** (2026-12-25): `fbgrab` of `/dev/fb0` during a
+  live cedar stream and during a live sdl stream both show the game picture
+  (no Spruce UI) and the stream decodes ~30 fps.

@@ -49,6 +49,12 @@ trick for removing the bars.
 - [x] Sound through the real ALSA device when launched from the Spruce Apps menu
       (PyUI exits first and releases the sound device).
 - [x] Packaged as a Spruce app: `/mnt/SDCARD/App/MoonlightA30/` (see `device/`).
+- [x] Hardware H.264 decode via the Allwinner Cedar VE (`-platform cedar`, now the
+      default in `launch.sh`; `-platform sdl` remains the software fallback). The VE
+      outputs YV12 natively, straight into the existing SDL renderer (rotation
+      unchanged). Live 640x480@30 stream: ~41% of one A7 core vs ~55% software;
+      synthetic bench: 58% vs 82%. Decoder wrapper lifted from MiniFin-a30
+      (GPL-2.0-or-later); see `notes/a30-findings.md`.
 
 ## Requirements
 
@@ -68,9 +74,11 @@ trick for removing the bars.
   512 MB RAM, 2.8" 480x640 panel, RTL8188FU 2.4 GHz Wi-Fi, 2600 mAh battery.
 - Spruce 4.7.0 rootfs is read-only squashfs + glibc 2.23 (armhf hardfloat); the
   microSD (FAT32) is mounted at `/mnt/SDCARD`.
-- There is no hardware H.264 path wired into moonlight-embedded for this SoC, so
-  this build decodes in software (SDL2 video + ffmpeg avcodec). Keep the stream
-  small (native 480x640, 30 fps, 2-4 Mbps) and stick to 2D / turn-based games.
+- The Allwinner A33 has a Cedar VE (H.264 up to 1080p). `-platform cedar` decodes
+  on it (libvdecoder/libVE/libvideoengine/libawh264, shipped in `stream/libs/`) and
+  renders through the same SDL2 path; `-platform sdl` is the ffmpeg software path.
+  Keep the stream small anyway (480x640 native, 30 fps, 2-4 Mbps): the SDL/Mali
+  renderer and the A7 cores are still the limit.
 
 ## Build recipe
 
@@ -97,7 +105,8 @@ podman exec mlbuild bash /scripts/build.sh
 curl -O https://curl.se/download/curl-8.11.1.tar.gz && cp curl-8.11.1.tar.gz src/
 podman exec mlbuild bash /scripts/build_curl.sh
 
-# 3. relink moonlight against the new curl
+# 3. relink moonlight against the new curl (also -DENABLE_CEDAR=ON: needs the Cedar
+#    headers/libs at src/ytcedar/cedar/{include,lib}; the four .so are staged to out/libs)
 podman exec mlbuild bash /scripts/rebuild_moonlight.sh
 
 # 4. package the release tree (stream/ + App/MoonlightA30/ + README.txt) + zip
@@ -120,6 +129,16 @@ python3 scripts/make_release.py out release moonlight-a30-vX.Y.Z.zip
    `-rotate` (upstream ignores it): the window is sized from the display mode,
    and the frame is drawn with `SDL_RenderCopyEx` at `360 - rotate` into an
    aspect-fit rect. On the A30 `-rotate 90`; needed for the portrait panel.
+
+`patches/moonlight-embedded-cedar.patch` (applies on top, same upstream `4211b71`):
+adds `ENABLE_CEDAR` to CMake, `-platform cedar` (`platform.c/.h`, `main.c`,
+`video.h`) and `src/video/cedar.c` — a Cedar VE H.264 decoder renderer that opens
+the `/dev/cedar_dev` decoder via CedarX, requests YV12 output directly, copies the
+planes into YV12 buffers and pushes the same `SDL_USEREVENT` frame events the
+ffmpeg path does, so the SDL renderer and `-rotate` are untouched. It also resets
+the decoder and returns `DR_NEED_IDR` when the VE stops producing pictures (8 AUs
+without a frame after a bad/lost unit). Build with `-DENABLE_CEDAR=ON`; the four
+Cedar libraries (Allwinner vendor binaries) ship in `stream/libs/`.
 
 ### Installing on the device
 
@@ -150,6 +169,11 @@ the SD card.
   the upstream client this is built from (2.7.1); the SDL renderer there ignores
   `-rotate`, hence the patch in `patches/`.
 - [LizardByte/Sunshine](https://github.com/LizardByte/Sunshine) — the host side.
+- [Zandengoff/MiniFin-a30](https://github.com/Zandengoff/MiniFin-a30) — the Cedar VE
+  decoder wrapper in `src/video/cedar.c` is lifted from their `player/`
+  (`video_cedar.c`, GPL-2.0-or-later). Thanks for working out the A30 Cedar pieces.
+- [dirtyjobs/a30-youtube](https://github.com/dirtyjobs/a30-youtube) — `ytcedar/`, the
+  sibling Cedar player this port borrows its access layer and Cedar libs from.
 - [spruceUI/Moonlight-spruce](https://github.com/spruceUI/Moonlight-spruce) — Spruce's
   own cross-compiled moonlight builds (64-bit `aarch64`; the reason a 32-bit build
   was needed for the A30).
@@ -178,8 +202,13 @@ scripts here are all released under the same licence. That means anyone can use,
 modify, redistribute and sell it, as long as derivatives stay GPLv3 and the
 source is made available (this repo is the source for the binary).
 
+`src/video/cedar.c` is based on MiniFin-a30 (GPL-2.0-or-later), which is
+compatible with this project's GPL-3.0.
+
 The bundled third-party libraries in the release zip (ffmpeg, OpenSSL, libcurl,
-SDL2, libevdev, libopus, libgamestream, ...) remain under their own licences.
+SDL2, libevdev, libopus, libgamestream, the Allwinner Cedar libs
+`libvdecoder/libVE/libvideoengine/libawh264`, ...) remain under their own
+licences.
 
 ## Notes
 
@@ -188,3 +217,9 @@ SDL2, libevdev, libopus, libgamestream, ...) remain under their own licences.
   Sunshine's web UI PIN page or `POST /api/pin`.
 - Device SSH: `root@<a30-ip>` via dropbear; `authorized_keys` is impossible (the
   rootfs is read-only squashfs), so every SSH call needs the password.
+- Cedar bench: `bench/cedarbench.c` + `bench/build_bench.sh` (feed an Annex-B clip
+  into the Cedar or ffmpeg decoder path through the real SDL renderer; `-m cedar`
+  / `-m sdl`). `CEDAR_STATS=1` makes moonlight print a one-line Cedar timing
+  summary at stream cleanup. The launch flow matters: streaming over SSH while
+  Spruce's PyUI is still running makes the screen flicker between stream and menu
+  (PyUI still owns the framebuffer) — launch from the Apps menu.
