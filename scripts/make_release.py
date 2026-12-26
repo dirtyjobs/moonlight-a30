@@ -106,13 +106,13 @@ def main():
             shutil.copy2(src, os.path.join(libs_dir, name))
             nlibs += 1
     # FAT32 cannot hold symlinks: the SONAME links of the in-tree libs are real copies
-    real = os.path.join(libs_dir, "libgamestream.so")
-    for nm in ("libgamestream.so", "libgamestream.so.4"):
-        shutil.copy2(real, os.path.join(libs_dir, nm))
-    real = os.path.join(libs_dir, "libmoonlight-common.so")
-    for nm in ("libmoonlight-common.so", "libmoonlight-common.so.4"):
-        shutil.copy2(real, os.path.join(libs_dir, nm))
-    shutil.copy2(os.path.join(libs_dir, "libcurl.so.4"), os.path.join(libs_dir, "libcurl.so"))
+    for base in ("libgamestream", "libmoonlight-common"):
+        src = os.path.join(libs_dir, base + ".so")
+        dst = os.path.join(libs_dir, base + ".so.4")
+        if not os.path.exists(dst):
+            shutil.copy2(src, dst)
+    if not os.path.exists(os.path.join(libs_dir, "libcurl.so")):
+        shutil.copy2(os.path.join(libs_dir, "libcurl.so.4"), os.path.join(libs_dir, "libcurl.so"))
     nlibs += 5
 
     shutil.copy2(os.path.join(DEV, "launch.sh"), os.path.join(app_dir, "launch.sh"))
