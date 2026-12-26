@@ -1,5 +1,5 @@
 #!/bin/sh
-# A30 armhf moonlight-embedded launcher (dirtyjobs/moonlight-a30) — v0.2
+# A30 armhf moonlight-embedded launcher (dirtyjobs/moonlight-a30) — v0.3
 # No config files to edit: finds Sunshine on the LAN (scan), shows the pairing
 # PIN on screen if needed, then lets you pick a Sunshine app with the d-pad.
 DIR=/mnt/SDCARD/stream

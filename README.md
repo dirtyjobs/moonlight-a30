@@ -11,8 +11,8 @@ set, installed under `/mnt/SDCARD/stream/`.
 ## Install (release)
 
 Download the latest release zip: https://github.com/dirtyjobs/moonlight-a30/releases
-(`v0.2.1`: auto-discovery, on-screen pairing PIN, d-pad app picker — no config files
-to edit and no SSH needed).
+(`v0.3.0`: Cedar VE hardware H.264 decode on by default; auto-discovery, on-screen
+pairing PIN, d-pad app picker — no config files to edit and no SSH needed).
 
 1. Put the A30's microSD in a PC and copy `stream/` and `App/` from the zip to the card root.
 2. Boot the A30 with Wi-Fi on (Spruce Settings) and start Sunshine on a PC on the same LAN.

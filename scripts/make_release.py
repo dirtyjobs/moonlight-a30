@@ -20,7 +20,8 @@ README_TXT = """Moonlight (armhf) for the Miyoo A30 on Spruce 4.7.0
 
 What this is
 ------------
-A 32-bit armhf build of moonlight-embedded 2.7.1 with a rotation patch and a
+A 32-bit armhf build of moonlight-embedded 2.7.1 with a rotation patch, the
+Allwinner Cedar VE hardware H.264 decoder (-platform cedar, default) and a
 bundled lib set, packaged as a Spruce app. Spruce's own Moonlight port is
 64-bit only and does not support the A30.
 
@@ -74,12 +75,15 @@ Notes
 -----
 - Built and tested on one Miyoo A30 with Spruce 4.7.0 (December 2026).
   Spruce versions before 4.7.0 are untested.
-- Only 2.4 GHz Wi-Fi (RTL8188FU). Software H.264 decode costs ~65% of one
-  Cortex-A7 core at these settings; start low and adjust WIDTH/HEIGHT/FPS/BITRATE.
+- Only 2.4 GHz Wi-Fi (RTL8188FU). H.264 is decoded on the Cedar VE
+  (-platform cedar); the software ffmpeg path is still available as
+  -platform sdl. Start low and adjust WIDTH/HEIGHT/FPS/BITRATE.
 - Keys and pairing live only in /mnt/SDCARD/stream/keys (generated per device).
 - Log: /mnt/SDCARD/stream/moonlight-a30.log
 - Source and build recipe: https://github.com/dirtyjobs/moonlight-a30
-  moonlight-embedded is GPLv3; bundled libraries are their respective licences.
+  moonlight-embedded is GPLv3; the Cedar decoder wrapper is based on
+  MiniFin-a30 (GPL-2.0-or-later); bundled libraries are their respective
+  licences.
 """
 
 def main():
