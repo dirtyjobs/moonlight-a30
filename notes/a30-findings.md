@@ -193,3 +193,25 @@ MiniFin-a30 / `ytcedar/video_cedar.c`).
 - **Flicker check in menu flow** (2026-12-25): `fbgrab` of `/dev/fb0` during a
   live cedar stream and during a live sdl stream both show the game picture
   (no Spruce UI) and the stream decodes ~30 fps.
+
+- **Plane order (fixed in v0.3.1):** `SDL_UpdateYUVTexture` takes the planes in
+  Y,U,V order whatever the texture format is (SDL swaps for its YV12 texture
+  internally; the ffmpeg path passes AV_PIX_FMT_YUV420P data[0]=Y, data[1]=U,
+  data[2]=V). Cedar's YV12 output has pData1=Cr(V), pData2=Cb(U), so those
+  must land in the buffers handed to SDL as data[2]/data[1] respectively.
+  Writing them in YV12 order gave a perfectly sharp stream with every red
+  rendered blue (Cb/Cr swapped). Verified deterministically with a solid-red
+  H.264 clip through `cedarbench -m cedar` + fbgrab: the fb read (255,0,0).
+  The earlier testsrc2 colour-bar check could not catch it — swapped bars still
+  look like a test pattern.
+- **Black screen on reconnect = Sunshine `/resume`, not video.** `serverinfo`
+  can keep `<currentgame>NNN</currentgame>` / `SUNSHINE_SERVER_BUSY` after the
+  detached Steam app dies (e.g. Steam's SIGSEGV at 20:17 was followed by the
+  next two connects showing the `#101014` swaybg): moonlight then calls
+  `/resume` (see `gs_start_app` in libgamestream), which skips the app's
+  `prep-cmd` and `detached` launch commands, so nothing restarts Steam and
+  Sunshine captures the empty HEADLESS-1. Clear it with
+  `moonlight -keydir ... quit <host>` (state goes back to
+  `SUNSHINE_SERVER_FREE`, next stream issues `/launch` and `steam-stream`
+  starts Steam again). A tracked `cmd` app (instead of detached-only) would
+  let Sunshine notice the app exit itself.

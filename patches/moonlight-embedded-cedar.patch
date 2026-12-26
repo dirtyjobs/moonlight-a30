@@ -137,10 +137,10 @@ index 67c5cc7..965ec68 100644
  enum platform platform_check(char*);
 diff --git a/src/video/cedar.c b/src/video/cedar.c
 new file mode 100644
-index 0000000..04d42dc
+index 0000000..5785e1c
 --- /dev/null
 +++ b/src/video/cedar.c
-@@ -0,0 +1,501 @@
+@@ -0,0 +1,505 @@
 +/*
 + * This file is part of Moonlight Embedded.
 + *
@@ -195,7 +195,9 @@ index 0000000..04d42dc
 +  struct ScMemOpsS *memops;
 +  int width, height, fps;
 +
-+  /* YV12 output buffers handed to the SDL loop (same layout as AVFrame) */
++  /* Frame buffers handed to the SDL loop in AVFrame layout: data[0]=Y,
++   * data[1]=U (Cb), data[2]=V (Cr) — the order SDL_UpdateYUVTexture takes,
++   * same as ffmpeg's AV_PIX_FMT_YUV420P frame in video/sdl.c. */
 +  uint8_t *planes[CEDAR_FRAMES][4];
 +  int linesizes[CEDAR_FRAMES][4];
 +  int next_frame;
@@ -294,8 +296,10 @@ index 0000000..04d42dc
 +  info.nAspectRatio = 1;
 +  info.bIsFramePackage = 0;
 +
-+  /* YV12 comes straight out of the VE (fmt 4, planar Y/V/U) and matches the
-+   * SDL YV12 texture, so no software colour conversion is needed. */
++  /* Planar output straight from the VE (fmt 4 = YV12, Y/V/U planes on the
++   * wire); cedar_copy_direct() reorders it to Y,U,V for SDL_UpdateYUVTexture,
++   * which expects the ffmpeg I420 plane order (the SDL texture is YV12 and
++   * SDL swaps internally). No software colour conversion is needed. */
 +  cfg.eOutputPixelFormat = PIXEL_FORMAT_YV12;
 +  cfg.nVbvBufferSize = 8 * 1024 * 1024;
 +  cfg.nFrameBufferNum = 10;
@@ -400,7 +404,7 @@ index 0000000..04d42dc
 +  int w = p->nWidth, h = p->nHeight;
 +  int ystride = p->nLineStride;
 +  int idx = cedar.next_frame;
-+  uint8_t *Y = cedar.planes[idx][0], *V = cedar.planes[idx][1], *U = cedar.planes[idx][2];
++  uint8_t *Y = cedar.planes[idx][0], *U = cedar.planes[idx][1], *V = cedar.planes[idx][2];
 +  int cw = dw / 2;
 +  int copy_w = dw < w ? dw : w;
 +  int rows = dh < h ? dh : h;
@@ -514,8 +518,8 @@ index 0000000..04d42dc
 +
 +  int idx = cedar.next_frame;
 +  uint8_t *Y = cedar.planes[idx][0];
-+  uint8_t *V = cedar.planes[idx][1];
-+  uint8_t *U = cedar.planes[idx][2];
++  uint8_t *U = cedar.planes[idx][1];
++  uint8_t *V = cedar.planes[idx][2];
 +
 +  int cw = dw / 2;
 +  const uint8_t *sy = (const uint8_t *) out.pData0;
