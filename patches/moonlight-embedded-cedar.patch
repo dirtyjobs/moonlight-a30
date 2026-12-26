@@ -1,6 +1,8 @@
---- /tmp/mle-base/CMakeLists.txt	2026-12-25 20:08:53.775966020 -0500
-+++ /tmp/mle-cur/CMakeLists.txt	2026-12-25 20:08:53.782735483 -0500
-@@ -28,6 +28,7 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index cfa1498..bb35801 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -28,6 +28,7 @@ option(ENABLE_FFMPEG "Compile FFMPEG support" ON)
  option(ENABLE_X11 "Compile X11 support (requires ENABLE_FFMPEG)" ON)
  option(ENABLE_CEC "Compile CEC support" ON)
  option(ENABLE_PULSE "Compile PulseAudio support" ON)
@@ -8,7 +10,7 @@
  
  pkg_check_modules(EVDEV REQUIRED libevdev)
  pkg_check_modules(UDEV REQUIRED libudev)
-@@ -172,6 +173,13 @@
+@@ -172,6 +173,13 @@ if (SOFTWARE_FOUND)
      target_sources(moonlight PRIVATE ./src/video/sdl.c ./src/audio/sdl.c ./src/input/sdl.c)
      target_include_directories(moonlight PRIVATE ${SDL_INCLUDE_DIRS})
      target_link_libraries(moonlight ${SDL_LIBRARIES})
@@ -22,9 +24,11 @@
    endif()
    if(X11_FOUND)
      list(APPEND MOONLIGHT_DEFINITIONS HAVE_X11)
---- /tmp/mle-base/src/main.c	2026-12-25 20:08:53.780331612 -0500
-+++ /tmp/mle-cur/src/main.c	2026-12-25 20:08:53.785906455 -0500
-@@ -152,7 +152,7 @@
+diff --git a/src/main.c b/src/main.c
+index 7c87d90..31955d9 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -152,7 +152,7 @@ static void stream(PSERVER_DATA server, PCONFIGURATION config, enum platform sys
        evdev_stop();
    }
    #ifdef HAVE_SDL
@@ -33,7 +37,7 @@
      sdl_loop();
    #endif
  
-@@ -209,7 +209,7 @@
+@@ -209,7 +209,7 @@ static void help() {
    printf("\t-surround <5.1/7.1>\t\tStream 5.1 or 7.1 surround sound\n");
    printf("\t-keydir <directory>\tLoad encryption keys from directory\n");
    printf("\t-mapping <file>\t\tUse <file> as gamepad mappings configuration file\n");
@@ -42,7 +46,7 @@
    printf("\t-nounsupported\t\tDon't stream if resolution is not officially supported by the server\n");
    printf("\t-quitappafter\t\tSend quit app request to remote after quitting session\n");
    printf("\t-viewonly\t\tDisable all input processing (view-only mode)\n");
-@@ -313,7 +313,7 @@
+@@ -313,7 +313,7 @@ int main(int argc, char* argv[]) {
      if (system == 0) {
        fprintf(stderr, "Platform '%s' not found\n", config.platform);
        exit(-1);
@@ -51,7 +55,7 @@
        fprintf(stderr, "You can't select a audio device for SDL\n");
        exit(-1);
      }
-@@ -336,7 +336,7 @@
+@@ -336,7 +336,7 @@ int main(int argc, char* argv[]) {
      }
  
      #ifdef HAVE_SDL
@@ -60,7 +64,7 @@
        sdl_init(config.stream.width, config.stream.height, config.fullscreen, config.rotate);
      #endif
  
-@@ -376,7 +376,7 @@
+@@ -376,7 +376,7 @@ int main(int argc, char* argv[]) {
          #endif /* HAVE_LIBCEC */
        }
        #ifdef HAVE_SDL
@@ -69,9 +73,11 @@
          if (config.inputsCount > 0) {
            fprintf(stderr, "You can't select input devices as SDL will automatically use all available controllers\n");
            exit(-1);
---- /tmp/mle-base/src/platform.c	2026-12-25 20:08:53.776978367 -0500
-+++ /tmp/mle-cur/src/platform.c	2026-12-25 20:08:53.789400184 -0500
-@@ -94,6 +94,10 @@
+diff --git a/src/platform.c b/src/platform.c
+index fab3057..35c3412 100644
+--- a/src/platform.c
++++ b/src/platform.c
+@@ -94,6 +94,10 @@ enum platform platform_check(char* name) {
      #endif
    }
    #endif
@@ -82,7 +88,7 @@
    #ifdef HAVE_SDL
    if (std || strcmp(name, "sdl") == 0)
      return SDL;
-@@ -156,6 +160,10 @@
+@@ -156,6 +160,10 @@ DECODER_RENDERER_CALLBACKS* platform_get_video(enum platform system) {
    case SDL:
      return &decoder_callbacks_sdl;
    #endif
@@ -93,7 +99,7 @@
    #ifdef HAVE_IMX
    case IMX:
      return (PDECODER_RENDERER_CALLBACKS) dlsym(RTLD_DEFAULT, "decoder_callbacks_imx");
-@@ -186,6 +194,9 @@
+@@ -186,6 +194,9 @@ AUDIO_RENDERER_CALLBACKS* platform_get_audio(enum platform system, char* audio_d
        return NULL;
    #ifdef HAVE_SDL
    case SDL:
@@ -103,7 +109,7 @@
      return &audio_callbacks_sdl;
    #endif
    #ifdef HAVE_PI
-@@ -249,6 +260,8 @@
+@@ -249,6 +260,8 @@ char* platform_name(enum platform system) {
      return "X Window System (VDPAU)";
    case SDL:
      return "SDL2 (software decoding)";
@@ -112,8 +118,10 @@
    case FAKE:
      return "Fake (no a/v output)";
    default:
---- /tmp/mle-base/src/platform.h	2026-12-25 20:08:53.776978367 -0500
-+++ /tmp/mle-cur/src/platform.h	2026-12-25 20:08:53.792689309 -0500
+diff --git a/src/platform.h b/src/platform.h
+index 67c5cc7..965ec68 100644
+--- a/src/platform.h
++++ b/src/platform.h
 @@ -24,9 +24,10 @@
  #include <stdlib.h>
  #include <stdio.h>
@@ -127,18 +135,11 @@
  enum codecs { CODEC_UNSPECIFIED, CODEC_H264, CODEC_HEVC, CODEC_AV1 };
  
  enum platform platform_check(char*);
---- /tmp/mle-base/src/video/video.h	2026-12-25 20:08:53.777437774 -0500
-+++ /tmp/mle-cur/src/video/video.h	2026-12-25 20:08:53.796008394 -0500
-@@ -48,3 +48,7 @@
- #ifdef HAVE_SDL
- extern DECODER_RENDERER_CALLBACKS decoder_callbacks_sdl;
- #endif
-+#ifdef HAVE_CEDAR
-+extern DECODER_RENDERER_CALLBACKS decoder_callbacks_cedar;
-+void cedar_print_stats(const char *tag);
-+#endif
---- /tmp/mle-base/src/video/cedar.c	1969-12-31 19:00:00.000000000 -0500
-+++ /tmp/mle-cur/src/video/cedar.c	1969-12-31 19:00:00.000000000 -0500
+diff --git a/src/video/cedar.c b/src/video/cedar.c
+new file mode 100644
+index 0000000..04d42dc
+--- /dev/null
++++ b/src/video/cedar.c
 @@ -0,0 +1,501 @@
 +/*
 + * This file is part of Moonlight Embedded.
@@ -641,3 +642,15 @@
 +  .submitDecodeUnit = cedar_submit_decode_unit,
 +  .capabilities = CAPABILITY_DIRECT_SUBMIT,
 +};
+diff --git a/src/video/video.h b/src/video/video.h
+index 4c1344b..6c4c3bb 100644
+--- a/src/video/video.h
++++ b/src/video/video.h
+@@ -48,3 +48,7 @@ extern DECODER_RENDERER_CALLBACKS decoder_callbacks_x11_vdpau;
+ #ifdef HAVE_SDL
+ extern DECODER_RENDERER_CALLBACKS decoder_callbacks_sdl;
+ #endif
++#ifdef HAVE_CEDAR
++extern DECODER_RENDERER_CALLBACKS decoder_callbacks_cedar;
++void cedar_print_stats(const char *tag);
++#endif
